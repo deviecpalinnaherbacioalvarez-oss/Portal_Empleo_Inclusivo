@@ -1,27 +1,36 @@
 package com.incluyelab.servlet;
 
-import com.incluyelab.config.Conexion;
+import com.incluyelab.dao.PerfilPostulanteDAO;
+import com.incluyelab.dao.PostulacionDAO;
+import com.incluyelab.dao.RecursosHumanosDAO;
 import com.incluyelab.model.Usuario;
 import java.io.*;
 import java.nio.file.*;
-import java.sql.*;
+import java.sql.SQLException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.*;
 
+/** Controlador que entrega el CV (PDF) de un postulante a quien tiene permiso. Los datos salen de los DAO. */
 @WebServlet("/cv")
 public class CvServlet extends HttpServlet {
+    private final PostulacionDAO postulaciones = new PostulacionDAO();
+    private final PerfilPostulanteDAO perfiles = new PerfilPostulanteDAO();
+    private final RecursosHumanosDAO recursosHumanos = new RecursosHumanosDAO();
+
     protected void doGet(HttpServletRequest req,HttpServletResponse res)throws IOException{
         Usuario actor=(Usuario)req.getSession().getAttribute("usuario");int postulante=0,postulacion=0;
         try{if(req.getParameter("postulacion")!=null)postulacion=Integer.parseInt(req.getParameter("postulacion"));else postulante=Integer.parseInt(req.getParameter("usuario"));}catch(Exception ex){res.sendError(404);return;}
         if(actor==null||(!"POSTULANTE".equals(actor.getRol())&&!"EMPRESA".equals(actor.getRol())&&!"RECURSOS_HUMANOS".equals(actor.getRol()))){res.sendError(403);return;}
-        try(Connection cn=Conexion.getConnection()){
+        try{
             if("RECURSOS_HUMANOS".equals(actor.getRol())){
-                if(!new com.incluyelab.dao.RecursosHumanosDAO().puedeConsultarExpediente(actor.getIdUsuario(),postulacion)){res.sendError(403,"Debes registrar una evaluación antes de consultar el expediente privado.");return;}
-                try(PreparedStatement ps=cn.prepareStatement("SELECT p.id_usuario FROM postulaciones p WHERE p.id_postulacion=?")){ps.setInt(1,postulacion);try(ResultSet rs=ps.executeQuery()){if(!rs.next()){res.sendError(404);return;}postulante=rs.getInt(1);}}
+                if(!recursosHumanos.puedeConsultarExpediente(actor.getIdUsuario(),postulacion)){res.sendError(403,"Debes registrar una evaluación antes de consultar el expediente privado.");return;}
+                postulante=postulaciones.idPostulanteDe(postulacion);
+                if(postulante==0){res.sendError(404);return;}
             }
             if("POSTULANTE".equals(actor.getRol())&&actor.getIdUsuario()!=postulante){res.sendError(403);return;}
-            if("EMPRESA".equals(actor.getRol())){try(PreparedStatement ps=cn.prepareStatement("SELECT 1 FROM postulaciones p JOIN ofertas o ON o.id_oferta=p.id_oferta JOIN empresas e ON e.id_empresa=o.id_empresa WHERE p.id_usuario=? AND e.id_usuario=?")){ps.setInt(1,postulante);ps.setInt(2,actor.getIdUsuario());try(ResultSet rs=ps.executeQuery()){if(!rs.next()){res.sendError(403);return;}}}}
-            String archivo=null,nombre=null;try(PreparedStatement ps=cn.prepareStatement("SELECT cv_archivo,cv_nombre FROM perfiles_postulantes WHERE id_usuario=?")){ps.setInt(1,postulante);try(ResultSet rs=ps.executeQuery()){if(rs.next()){archivo=rs.getString(1);nombre=rs.getString(2);}}}
+            if("EMPRESA".equals(actor.getRol())&&!postulaciones.empresaTienePostulante(actor.getIdUsuario(),postulante)){res.sendError(403);return;}
+            String[] cv=perfiles.archivoCv(postulante);
+            String archivo=cv==null?null:cv[0],nombre=cv==null?null:cv[1];
             if(archivo==null||archivo.isEmpty()){res.sendError(404,"El postulante no ha adjuntado un CV.");return;}
             if(archivo.startsWith("demo:")){
                 String recurso=archivo.substring("demo:".length());

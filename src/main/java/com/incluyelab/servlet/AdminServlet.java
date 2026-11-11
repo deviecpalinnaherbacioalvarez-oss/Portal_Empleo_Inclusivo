@@ -139,7 +139,9 @@ public class AdminServlet extends HttpServlet {
     }
 
     private void cargar(HttpServletRequest req) throws SQLException {
-        req.setAttribute("usuarios",new UsuarioDAO().listar());
+        List<Usuario> usuarios = new UsuarioDAO().listar();
+        req.setAttribute("usuarios",usuarios);
+        req.setAttribute("usuariosPersonales",com.incluyelab.service.ResumenPanelService.cuentasPersonales(usuarios));
         req.setAttribute("empresas",new EmpresaDAO().listar());
         req.setAttribute("ofertas",new OfertaDAO().listarTodas());
         req.setAttribute("postulaciones",new PostulacionDAO().listarTodas());

@@ -19,14 +19,13 @@
     if (evaluacionesRRHH == null) evaluacionesRRHH = Collections.emptyList();
     if (incidenciasSoporte == null) incidenciasSoporte = Collections.emptyList();
 
-    List<Usuario> usuariosPersonales = new ArrayList<Usuario>();
-    for (Usuario cuenta : usuarios) {
-        if (!"EMPRESA".equals(cuenta.getRol())) usuariosPersonales.add(cuenta);
-    }
+    // El filtrado de cuentas internas lo hace el controlador (ResumenPanelService.cuentasPersonales).
+    List<Usuario> usuariosPersonales = (List<Usuario>) request.getAttribute("usuariosPersonales");
+    if (usuariosPersonales == null) usuariosPersonales = Collections.emptyList();
 %>
 <!DOCTYPE html><html lang="es"><head><title>Administración General | IncluyeLab</title><%@include file="WEB-INF/jspf/head.jspf"%></head><body>
 <%@include file="WEB-INF/jspf/header.jspf"%>
-<main class="container dashboard" id="contenido">
+<main class="container dashboard has-sidebar" id="contenido">
     <div class="dashboard-heading">
         <div>
             <p class="eyebrow teal">PANEL PRINCIPAL · ADMINISTRACIÓN GENERAL</p>
@@ -36,15 +35,22 @@
         <a class="btn" href="<%=request.getContextPath()%>/inicio">Ver portal <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
     </div>
 
-    <!-- Navegación por los 5 CRUDs Principales + CONADIS -->
-    <nav class="dashboard-nav" aria-label="Secciones del panel">
-        <a href="#usuarios">1. Usuarios (<%=usuariosPersonales.size()%>)</a>
-        <a href="#empresas">2. Empresas (<%=empresas.size()%>)</a>
-        <a href="#ofertas">3. Ofertas (<%=ofertas.size()%>)</a>
-        <a href="#recursos-humanos">4. Recursos Humanos (<%=evaluacionesRRHH.size()%>)</a>
-        <a href="#soporte">5. Soporte e Incidencias (<%=incidenciasSoporte.size()%>)</a>
-        <a href="#postulaciones">Postulaciones (<%=postulaciones.size()%>)</a>
-    </nav>
+    <!-- Sidebar: los 5 CRUDs principales y operaciones del administrador -->
+    <%
+        String sidebarTitulo = "Administración";
+        String[][] sidebarItems = {
+            {"layout-dashboard", "Resumen", "#contenido"},
+            {"users", "Usuarios", "#usuarios", String.valueOf(usuariosPersonales.size())},
+            {"user-plus", "Crear cuenta interna", request.getContextPath() + "/admin?entidad=usuarios&accion=nuevo"},
+            {"building-2", "Empresas", "#empresas", String.valueOf(empresas.size())},
+            {"briefcase-business", "Ofertas", "#ofertas", String.valueOf(ofertas.size())},
+            {"user-check", "Recursos Humanos", "#recursos-humanos", String.valueOf(evaluacionesRRHH.size())},
+            {"wrench", "Soporte e incidencias", "#soporte", String.valueOf(incidenciasSoporte.size())},
+            {"send", "Postulaciones", "#postulaciones", String.valueOf(postulaciones.size())},
+            {"external-link", "Ver portal", request.getContextPath() + "/inicio"}
+        };
+    %>
+    <%@include file="WEB-INF/jspf/sidebar.jspf"%>
 
     <% if (request.getAttribute("error") != null) { %><div class="error" role="alert">No se pudo cargar toda la información del panel.</div><% } %>
     <% if (session.getAttribute("adminNotice") != null) { %><div class="alert alert-success alert-dismissible fade show notice" role="status"><%=h(session.getAttribute("adminNotice"))%><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button></div><% session.removeAttribute("adminNotice"); } %>

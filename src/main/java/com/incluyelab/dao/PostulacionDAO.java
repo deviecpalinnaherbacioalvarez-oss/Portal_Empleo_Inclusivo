@@ -4,6 +4,7 @@ import com.incluyelab.config.Conexion;
 import com.incluyelab.model.Postulacion;
 import java.sql.Connection;
 import java.sql.CallableStatement;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -16,6 +17,34 @@ public class PostulacionDAO {
             ps.setInt(1, idUsuario);
             ps.setInt(2, idOferta);
             ps.execute();
+        }
+    }
+
+    /** Devuelve el id del postulante dueño de la postulación, o 0 si la postulación no existe. */
+    public int idPostulanteDe(int idPostulacion) throws SQLException {
+        try (Connection cn = Conexion.getConnection();
+             PreparedStatement ps = cn.prepareStatement("SELECT p.id_usuario FROM postulaciones p WHERE p.id_postulacion=?")) {
+            ps.setInt(1, idPostulacion);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next() ? rs.getInt(1) : 0; }
+        }
+    }
+
+    /** Indica si el postulante se postuló a alguna oferta de la empresa dueña de la cuenta indicada. */
+    public boolean empresaTienePostulante(int idUsuarioEmpresa, int idPostulante) throws SQLException {
+        try (Connection cn = Conexion.getConnection();
+             PreparedStatement ps = cn.prepareStatement("SELECT 1 FROM postulaciones p JOIN ofertas o ON o.id_oferta=p.id_oferta JOIN empresas e ON e.id_empresa=o.id_empresa WHERE p.id_usuario=? AND e.id_usuario=?")) {
+            ps.setInt(1, idPostulante);
+            ps.setInt(2, idUsuarioEmpresa);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next(); }
+        }
+    }
+
+    /** Indica si el postulante tiene al menos una postulación registrada. */
+    public boolean existePostulacionDe(int idPostulante) throws SQLException {
+        try (Connection cn = Conexion.getConnection();
+             PreparedStatement ps = cn.prepareStatement("SELECT 1 FROM postulaciones WHERE id_usuario=?")) {
+            ps.setInt(1, idPostulante);
+            try (ResultSet rs = ps.executeQuery()) { return rs.next(); }
         }
     }
 

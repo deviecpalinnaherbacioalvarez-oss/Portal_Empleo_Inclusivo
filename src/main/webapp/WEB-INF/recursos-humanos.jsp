@@ -1,5 +1,5 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
-<%@page import="java.util.List,java.util.ArrayList,java.util.Collections,java.util.Set,java.util.HashSet,com.incluyelab.model.Usuario,com.incluyelab.model.Postulacion,com.incluyelab.model.EvaluacionRRHH,com.incluyelab.model.VerificacionConadis"%>
+<%@page import="java.util.List,java.util.ArrayList,java.util.Collections,java.util.Set,java.util.HashSet,com.incluyelab.model.Usuario,com.incluyelab.model.Postulacion,com.incluyelab.model.EvaluacionRRHH,com.incluyelab.model.VerificacionConadis,com.incluyelab.model.ResumenRrhh"%>
 <%@include file="jspf/helpers.jspf"%>
 <%
     Usuario usuario = (Usuario) session.getAttribute("usuario");
@@ -14,25 +14,18 @@
     if (evaluaciones == null) evaluaciones = Collections.emptyList();
     if (solicitudes == null) solicitudes = Collections.emptyList();
 
-    int totalCandidatos = candidatos.size();
-    int totalEvaluaciones = evaluaciones.size();
-    int recomendados = 0;
-    int sumaCompatibilidad = 0;
-    Set<Integer> expedientesAsignados = new HashSet<Integer>();
-    for (EvaluacionRRHH ev : evaluaciones) {
-        expedientesAsignados.add(ev.getIdPostulacion());
-        if ("APROBADO".equals(ev.getResultado())) recomendados++;
-        sumaCompatibilidad += ev.getPorcentajeCompatibilidad();
-    }
-    int promedioCompatibilidad = totalEvaluaciones > 0 ? Math.round((float) sumaCompatibilidad / totalEvaluaciones) : 0;
-    int conadisPendientes = 0, conadisAprobadas = 0, conadisRechazadas = 0, conadisVencidas = 0;
-    for (VerificacionConadis solicitud : solicitudes) {
-        String estadoConadis = solicitud.getEstadoEfectivo();
-        if ("PENDIENTE".equals(estadoConadis)) conadisPendientes++;
-        else if ("APROBADA".equals(estadoConadis)) conadisAprobadas++;
-        else if ("RECHAZADA".equals(estadoConadis)) conadisRechazadas++;
-        else if ("VENCIDA".equals(estadoConadis)) conadisVencidas++;
-    }
+    // Los totales los calcula el controlador (ResumenPanelService.rrhh); aquí solo se leen.
+    ResumenRrhh resumen = (ResumenRrhh) request.getAttribute("resumen");
+    if (resumen == null) resumen = new ResumenRrhh();
+    int totalCandidatos = resumen.getTotalCandidatos();
+    int totalEvaluaciones = resumen.getTotalEvaluaciones();
+    int recomendados = resumen.getRecomendados();
+    int promedioCompatibilidad = resumen.getPromedioCompatibilidad();
+    int conadisPendientes = resumen.getConadisPendientes();
+    int conadisAprobadas = resumen.getConadisAprobadas();
+    int conadisRechazadas = resumen.getConadisRechazadas();
+    int conadisVencidas = resumen.getConadisVencidas();
+    Set<Integer> expedientesAsignados = resumen.getExpedientesAsignados();
 %>
 <!DOCTYPE html>
 <html lang="es">
@@ -42,7 +35,7 @@
 </head>
 <body>
 <%@include file="jspf/header.jspf"%>
-<main class="container dashboard" id="contenido">
+<main class="container dashboard has-sidebar" id="contenido">
     <div class="dashboard-heading">
         <div>
             <p class="eyebrow teal">SISTEMA CORPORATIVO · GESTIÓN DE TALENTO INCLUSIVO</p>
@@ -108,7 +101,7 @@
     </div>
 
     <!-- Navegación por Pestañas Corporativas -->
-    <nav class="corp-tabs" role="tablist" aria-label="Secciones de Recursos Humanos">
+    <nav class="corp-tabs dash-sidebar" role="tablist" aria-label="Menú lateral: Recursos Humanos">
         <button type="button" class="corp-tab-btn active" id="tab-btn-candidatos" onclick="activarTab('candidatos')" role="tab" aria-selected="true" aria-controls="panel-candidatos">
             <i data-lucide="user-search" aria-hidden="true"></i>
             <span>1. Pipeline de Candidatos</span>

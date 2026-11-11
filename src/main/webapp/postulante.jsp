@@ -18,9 +18,22 @@
 %>
 <!DOCTYPE html><html lang="es"><head><title>Mis postulaciones | IncluyeLab</title><%@include file="WEB-INF/jspf/head.jspf"%></head><body>
 <%@include file="WEB-INF/jspf/header.jspf"%>
-<main class="container dashboard" id="contenido">
+<main class="container dashboard has-sidebar" id="contenido">
     <div class="dashboard-heading"><div><p class="eyebrow teal">MI ESPACIO · POSTULANTE</p><h1>Hola, <%=h(usuario.getNombre())%></h1><p>Cada postulación es un paso hacia tu próxima oportunidad.</p></div><div class="candidate-actions"><a class="btn" href="<%=request.getContextPath()%>/perfil-profesional"><i data-lucide="contact-round" aria-hidden="true"></i> Mi perfil y CV</a><a class="btn primary" href="<%=request.getContextPath()%>/inicio#ofertas"><i data-lucide="search" aria-hidden="true"></i> Buscar empleo</a></div></div>
-    <nav class="dashboard-nav" aria-label="Secciones del panel"><a href="#postulaciones">Mis postulaciones</a><a href="#disponibles">Ofertas disponibles</a><a href="<%=request.getContextPath()%>/inicio?guardadas=1#ofertas">Ofertas guardadas</a></nav>
+    <%
+        int notificacionesNuevas = 0;
+        for (Notificacion n : notificaciones) { if (!n.isLeida()) notificacionesNuevas++; }
+        String sidebarTitulo = "Postulante";
+        String[][] sidebarItems = {
+            {"send", "Mis postulaciones", "#postulaciones", String.valueOf(postulaciones.size())},
+            {"briefcase-business", "Ofertas disponibles", "#disponibles", String.valueOf(ofertas.size())},
+            {"bell", "Notificaciones", "#notificaciones", String.valueOf(notificacionesNuevas)},
+            {"bookmark", "Ofertas guardadas", request.getContextPath() + "/inicio?guardadas=1#ofertas"},
+            {"contact-round", "Mi perfil y CV", request.getContextPath() + "/perfil-profesional"},
+            {"search", "Buscar empleo", request.getContextPath() + "/inicio#ofertas"}
+        };
+    %>
+    <%@include file="WEB-INF/jspf/sidebar.jspf"%>
     <% if (session.getAttribute("conadisExito") != null) { %><div class="alert alert-success alert-dismissible fade show notice" role="status"><i data-lucide="shield-check" aria-hidden="true"></i> <%=h(session.getAttribute("conadisExito"))%><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar aviso"></button></div><% session.removeAttribute("conadisExito"); } %>
     <% if ("postulacion".equals(request.getParameter("ok"))) { %><div class="alert alert-success notice" role="status">Tu postulación fue registrada correctamente.</div><% } %>
     <% if ("eliminada".equals(request.getParameter("ok"))) { %><div class="alert alert-success notice" role="status">Tu postulación fue eliminada correctamente.</div><% } %>

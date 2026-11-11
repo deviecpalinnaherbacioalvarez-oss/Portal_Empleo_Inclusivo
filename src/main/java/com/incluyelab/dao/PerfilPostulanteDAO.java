@@ -5,6 +5,22 @@ import com.incluyelab.model.PerfilPostulante;
 import java.sql.*;
 
 public class PerfilPostulanteDAO {
+    /** Devuelve {archivo, nombre} del CV del postulante, o null si no tiene perfil. */
+    public String[] archivoCv(int usuario) throws SQLException {
+        try(Connection cn=Conexion.getConnection();PreparedStatement ps=cn.prepareStatement("SELECT cv_archivo,cv_nombre FROM perfiles_postulantes WHERE id_usuario=?")){
+            ps.setInt(1,usuario);
+            try(ResultSet rs=ps.executeQuery()){return rs.next()?new String[]{rs.getString(1),rs.getString(2)}:null;}
+        }
+    }
+
+    /** Devuelve el nombre de archivo de la foto de perfil, o null si no hay perfil. */
+    public String archivoFoto(int usuario) throws SQLException {
+        try(Connection cn=Conexion.getConnection();PreparedStatement ps=cn.prepareStatement("SELECT foto_url FROM perfiles_postulantes WHERE id_usuario=?")){
+            ps.setInt(1,usuario);
+            try(ResultSet rs=ps.executeQuery()){return rs.next()?rs.getString(1):null;}
+        }
+    }
+
     public PerfilPostulante obtener(int usuario) throws SQLException {
         PerfilPostulante p=new PerfilPostulante(); p.setIdUsuario(usuario);
         try(Connection cn=Conexion.getConnection()){

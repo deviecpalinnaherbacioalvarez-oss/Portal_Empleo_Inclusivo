@@ -1,16 +1,19 @@
 package com.incluyelab.servlet;
 
-import com.incluyelab.config.Conexion;
+import com.incluyelab.dao.VerificacionConadisDAO;
 import com.incluyelab.model.Usuario;
 import com.incluyelab.service.AlmacenCarnetConadis;
 import java.io.*;
 import java.nio.file.*;
-import java.sql.*;
+import java.sql.SQLException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.*;
 
+/** Controlador que entrega el carnet CONADIS al titular o a Recursos Humanos. Los datos salen del DAO. */
 @WebServlet("/conadis-foto")
 public class ConadisFotoServlet extends HttpServlet {
+    private final VerificacionConadisDAO verificaciones = new VerificacionConadisDAO();
+
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
         Usuario actor = (Usuario) req.getSession().getAttribute("usuario");
@@ -35,16 +38,8 @@ public class ConadisFotoServlet extends HttpServlet {
             return;
         }
 
-        try (Connection cn = Conexion.getConnection()) {
-            String archivo = null;
-            try (PreparedStatement ps = cn.prepareStatement("SELECT carnet_archivo FROM verificaciones_conadis WHERE id_usuario=?")) {
-                ps.setInt(1, postulanteId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) {
-                        archivo = rs.getString(1);
-                    }
-                }
-            }
+        try {
+            String archivo = verificaciones.archivoCarnet(postulanteId);
             if (archivo == null || archivo.trim().isEmpty()) {
                 res.sendError(404);
                 return;

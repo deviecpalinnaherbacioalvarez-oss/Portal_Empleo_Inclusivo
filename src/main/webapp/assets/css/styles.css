@@ -1033,3 +1033,28 @@ main.container.auth-layout.register-layout { max-width: 1040px; grid-template-co
     .support-ticket-card>.profile-section { margin:0 17px 17px; }
     .support-ticket-card>.alert,.support-ticket-card>.candidate-actions { margin-inline:17px; }
 }
+
+/* ===== Sidebar de paneles por rol (T3) ===== */
+main.has-sidebar { display:grid; grid-template-columns:260px minmax(0,1fr); column-gap:32px; align-items:start; }
+main.has-sidebar > * { grid-column:2; min-width:0; }
+main.has-sidebar > .dash-sidebar { grid-column:1; grid-row:1 / span 80; position:sticky; top:16px; align-self:start; margin:0; }
+.dash-sidebar { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:14px 10px; }
+.dash-sidebar-title { margin:0 8px 10px; font-size:.72rem; letter-spacing:.08em; font-weight:700; color:var(--muted); text-transform:uppercase; }
+.dash-sidebar ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; }
+.dash-sidebar a, .dash-sidebar .corp-tab-btn { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:6px; color:var(--ink); font-size:.9rem; font-weight:600; text-decoration:none; }
+.dash-sidebar a:hover, .dash-sidebar .corp-tab-btn:hover { background:var(--teal-soft); color:var(--ink); border-radius:6px; }
+.dash-sidebar a[aria-current], .dash-sidebar .corp-tab-btn.active { background:var(--teal-soft); color:var(--teal); box-shadow:inset 3px 0 0 var(--teal); }
+.dash-sidebar svg { width:18px; height:18px; flex:0 0 18px; }
+.dash-count, .dash-sidebar .tab-badge { margin-left:auto; font-style:normal; font-size:.74rem; font-weight:700; background:var(--line); color:var(--ink); border-radius:12px; padding:2px 8px; }
+.dash-sidebar.corp-tabs { flex-direction:column; gap:2px; margin-bottom:0; border-bottom:1px solid var(--line); padding:14px 10px; }
+.dash-sidebar .corp-tab-btn { width:100%; margin-bottom:0; border-bottom:none; text-align:left; }
+.dash-sidebar .corp-tab-btn.active .tab-badge { background:var(--teal); color:#fff; }
+.high-contrast .dash-sidebar { background:#000; border-color:#fff; }
+.high-contrast .dash-sidebar a, .high-contrast .dash-sidebar .corp-tab-btn { color:#fff; }
+.high-contrast .dash-sidebar a[aria-current], .high-contrast .dash-sidebar .corp-tab-btn.active { background:#111; color:#ffe46a; box-shadow:inset 3px 0 0 #ffe46a; }
+@media (max-width:960px) {
+    main.has-sidebar { display:block; }
+    main.has-sidebar > .dash-sidebar { position:static; margin-bottom:24px; }
+    .dash-sidebar ul, .dash-sidebar.corp-tabs { flex-direction:row; flex-wrap:wrap; }
+    .dash-sidebar .corp-tab-btn { width:auto; }
+}

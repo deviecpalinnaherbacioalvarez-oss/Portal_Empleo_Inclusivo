@@ -1,4 +1,4 @@
-<%@page import="java.util.List,java.util.Collections,com.incluyelab.model.Postulacion,com.incluyelab.model.Oferta,com.incluyelab.model.Empresa,com.incluyelab.model.Usuario,com.incluyelab.model.EvaluacionRRHH,com.incluyelab.model.Notificacion"%>
+<%@page import="java.util.List,java.util.Collections,com.incluyelab.model.Postulacion,com.incluyelab.model.Oferta,com.incluyelab.model.Empresa,com.incluyelab.model.Usuario,com.incluyelab.model.EvaluacionRRHH,com.incluyelab.model.Notificacion,com.incluyelab.model.ResumenEmpresa"%>
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
 <%@include file="WEB-INF/jspf/helpers.jspf"%>
 <%
@@ -20,9 +20,30 @@
 %>
 <!DOCTYPE html><html lang="es"><head><title>Panel de empresa | IncluyeLab</title><%@include file="WEB-INF/jspf/head.jspf"%></head><body>
 <%@include file="WEB-INF/jspf/header.jspf"%>
-<main class="container dashboard" id="contenido">
+<main class="container dashboard has-sidebar" id="contenido">
     <div class="dashboard-heading"><div><p class="eyebrow teal">MI ESPACIO · EMPRESA</p><h1>Conecta con el talento que buscas</h1><p><%=h(empresa == null ? usuario.getNombre() : empresa.getRazonSocial())%></p></div><% if(empresa!=null && empresa.isAprobada()){ %><a class="btn magenta" href="#publicar"><i data-lucide="plus" aria-hidden="true"></i> Publicar una oferta</a><% } %></div>
-    <nav class="dashboard-nav" aria-label="Secciones del panel"><a href="#candidatos">Candidatos</a><a href="#notificaciones">Notificaciones</a><a href="#publicadas">Mis ofertas</a><a href="<%=request.getContextPath()%>/empresa/perfil">Presentación de mi empresa</a><% if(empresa!=null && empresa.isAprobada()){ %><a href="#publicar">Nueva oportunidad</a><% } %><a href="<%=request.getContextPath()%>/inicio#ofertas">Ver portal de empleos</a></nav>
+    <%
+        // Los totales los calcula el controlador (ResumenPanelService); aquí solo se leen.
+        ResumenEmpresa resumen = (ResumenEmpresa) request.getAttribute("resumen");
+        if (resumen == null) { resumen = new ResumenEmpresa(); request.setAttribute("resumen", resumen); }
+        String sidebarTitulo = "Empresa";
+        java.util.List<String[]> itemsEmpresa = new java.util.ArrayList<String[]>();
+        itemsEmpresa.add(new String[]{"users", "Candidatos", "#candidatos", String.valueOf(resumen.getCandidatos())});
+        itemsEmpresa.add(new String[]{"bell", "Notificaciones", "#notificaciones", String.valueOf(resumen.getNotificacionesNuevas())});
+        itemsEmpresa.add(new String[]{"briefcase-business", "Mis ofertas", "#publicadas", String.valueOf(resumen.getOfertas())});
+        if (empresa != null && empresa.isAprobada()) itemsEmpresa.add(new String[]{"plus", "Nueva oportunidad", "#publicar"});
+        itemsEmpresa.add(new String[]{"file-pen-line", "Presentación de mi empresa", request.getContextPath() + "/empresa/perfil"});
+        itemsEmpresa.add(new String[]{"external-link", "Ver portal de empleos", request.getContextPath() + "/inicio#ofertas"});
+        String[][] sidebarItems = itemsEmpresa.toArray(new String[0][]);
+    %>
+    <%@include file="WEB-INF/jspf/sidebar.jspf"%>
+    <div class="metric-grid" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));" aria-label="Resumen de la empresa">
+        <div class="metric"><i data-lucide="briefcase-business" aria-hidden="true"></i><div><strong>${resumen.ofertas}</strong><span>Ofertas publicadas</span></div></div>
+        <div class="metric"><i data-lucide="users" aria-hidden="true"></i><div><strong>${resumen.candidatos}</strong><span>Postulaciones recibidas</span></div></div>
+        <div class="metric"><i data-lucide="scan-search" aria-hidden="true"></i><div><strong>${resumen.candidatosPorRevisar}</strong><span>Por revisar</span></div></div>
+        <div class="metric"><i data-lucide="user-check" aria-hidden="true"></i><div><strong>${resumen.candidatosAdmitidos}</strong><span>Candidatos admitidos</span></div></div>
+        <div class="metric"><i data-lucide="bell" aria-hidden="true"></i><div><strong>${resumen.notificacionesNuevas}</strong><span>Notificaciones nuevas</span></div></div>
+    </div>
     <% if ("oferta".equals(request.getParameter("ok"))) { %><div class="alert alert-success notice" role="status">Tu oferta fue publicada y ya está disponible en el portal.</div><% } %>
     <% if(empresaNotice!=null){ %><div class="alert alert-success" role="status"><%=h(empresaNotice)%></div><% } %><% if(empresaError!=null){ %><div class="alert alert-danger" role="alert"><%=h(empresaError)%></div><% } %>
     <% if (request.getAttribute("error") != null) { %><div class="alert alert-danger error" role="alert"><%=h(request.getAttribute("error"))%></div><% } %>

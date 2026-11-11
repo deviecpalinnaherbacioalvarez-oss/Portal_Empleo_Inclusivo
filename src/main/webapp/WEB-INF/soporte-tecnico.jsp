@@ -1,6 +1,6 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
 <%@include file="jspf/helpers.jspf"%>
-<%@page import="java.util.*,com.incluyelab.model.IncidenciaSoporte,com.incluyelab.model.Notificacion,com.incluyelab.model.UsuarioSoporte,com.incluyelab.model.AccionSoporte"%>
+<%@page import="java.util.*,com.incluyelab.model.IncidenciaSoporte,com.incluyelab.model.Notificacion,com.incluyelab.model.UsuarioSoporte,com.incluyelab.model.AccionSoporte,com.incluyelab.model.ResumenSoporte"%>
 <%
 List<IncidenciaSoporte> incidencias=(List<IncidenciaSoporte>)request.getAttribute("incidencias");
 List<Notificacion> notificaciones=(List<Notificacion>)request.getAttribute("notificaciones");
@@ -8,19 +8,29 @@ List<UsuarioSoporte> usuariosSoporte=(List<UsuarioSoporte>)request.getAttribute(
 List<AccionSoporte> historial=(List<AccionSoporte>)request.getAttribute("historial");
 if(incidencias==null)incidencias=Collections.emptyList();if(notificaciones==null)notificaciones=Collections.emptyList();if(usuariosSoporte==null)usuariosSoporte=Collections.emptyList();if(historial==null)historial=Collections.emptyList();
 String csrf=String.valueOf(session.getAttribute("soporteCsrf"));
-int ticketsAbiertos=0,ticketsUrgentes=0,identidadesVerificadas=0,notificacionesNuevas=0;
-for(IncidenciaSoporte incidencia:incidencias){if(!"RESUELTA".equals(incidencia.getEstado()))ticketsAbiertos++;if("URGENTE".equals(incidencia.getPrioridad()))ticketsUrgentes++;if(incidencia.isIdentidadVerificada())identidadesVerificadas++;}
-for(Notificacion notificacion:notificaciones){if(!notificacion.isLeida())notificacionesNuevas++;}
+// Los totales los calcula el controlador (ResumenPanelService.soporte); aquí solo se leen.
+ResumenSoporte resumen=(ResumenSoporte)request.getAttribute("resumen");if(resumen==null)resumen=new ResumenSoporte();
+int ticketsAbiertos=resumen.getTicketsAbiertos(),ticketsUrgentes=resumen.getTicketsUrgentes(),identidadesVerificadas=resumen.getIdentidadesVerificadas(),notificacionesNuevas=resumen.getNotificacionesNuevas();
 %>
 <!DOCTYPE html><html lang="es"><head><title>Soporte Técnico | IncluyeLab</title><%@include file="jspf/head.jspf"%></head><body class="support-page">
-<%@include file="jspf/header.jspf"%><main class="container dashboard support-dashboard" id="contenido">
+<%@include file="jspf/header.jspf"%><main class="container dashboard support-dashboard has-sidebar" id="contenido">
 <div class="dashboard-heading support-heading"><div><p class="eyebrow teal">CENTRO DE OPERACIONES · SEGURIDAD DE CUENTAS</p><h1>Soporte Técnico</h1><p>Gestiona incidencias, verifica identidades y recupera accesos mediante procedimientos auditados.</p></div><span class="support-restricted"><i data-lucide="shield-check" aria-hidden="true"></i> Acceso restringido</span></div>
 <% if(request.getParameter("ok")!=null){ %><div class="alert alert-success" role="status">Operación realizada y registrada en auditoría.</div><% } %>
 <% if(request.getAttribute("claveTemporal")!=null){ %><div class="alert alert-warning" role="alert"><strong>Contraseña temporal para <%=h(request.getAttribute("correoTemporal"))%>:</strong> <code><%=h(request.getAttribute("claveTemporal"))%></code><br>Vigencia: <%=h(request.getAttribute("expiraTemporal"))%>. Se muestra una sola vez y no queda guardada en texto plano.</div><% } %>
 <% if(request.getAttribute("error")!=null){ %><div class="alert alert-danger" role="alert"><%=h(request.getAttribute("error"))%></div><% } %>
 
 <div class="support-metrics" aria-label="Resumen operativo de soporte"><div><span>Tickets asignados</span><strong><%=incidencias.size()%></strong><i data-lucide="tickets" aria-hidden="true"></i></div><div><span>Casos abiertos</span><strong><%=ticketsAbiertos%></strong><i data-lucide="clock-3" aria-hidden="true"></i></div><div><span>Prioridad urgente</span><strong><%=ticketsUrgentes%></strong><i data-lucide="siren" aria-hidden="true"></i></div><div><span>Identidades verificadas</span><strong><%=identidadesVerificadas%></strong><i data-lucide="badge-check" aria-hidden="true"></i></div><div><span>Notificaciones nuevas</span><strong><%=notificacionesNuevas%></strong><i data-lucide="bell" aria-hidden="true"></i></div></div>
-<nav class="support-quick-nav" aria-label="Secciones de soporte"><a href="#buscar-cuentas"><i data-lucide="user-search" aria-hidden="true"></i> Buscar cuentas</a><a href="#nueva-incidencia"><i data-lucide="ticket-plus" aria-hidden="true"></i> Nueva incidencia</a><a href="#tickets"><i data-lucide="inbox" aria-hidden="true"></i> Tickets</a><a href="#auditoria"><i data-lucide="history" aria-hidden="true"></i> Auditoría</a><a href="#notificaciones"><i data-lucide="bell" aria-hidden="true"></i> Notificaciones</a></nav>
+<%
+String sidebarTitulo="Soporte técnico";
+String[][] sidebarItems={
+    {"user-search","Buscar cuentas","#buscar-cuentas"},
+    {"ticket-plus","Nueva incidencia","#nueva-incidencia"},
+    {"inbox","Tickets","#tickets",String.valueOf(incidencias.size())},
+    {"history","Auditoría","#auditoria",String.valueOf(historial.size())},
+    {"bell","Notificaciones","#notificaciones",String.valueOf(notificacionesNuevas)}
+};
+%>
+<%@include file="jspf/sidebar.jspf"%>
 
 <section class="support-section support-account-lookup" id="buscar-cuentas"><div class="section-toolbar"><div><p class="eyebrow teal">CONSULTA SEGURA</p><h2>Buscar cuentas</h2><p class="muted">Busca por un dato a la vez. Los correos permanecen parcialmente ocultos y nunca se muestran contraseñas.</p></div></div>
 <form method="get" action="<%=request.getContextPath()%>/soporte-tecnico#buscar-cuentas" class="support-search-form"><div class="field"><label for="buscarUsuario">Nombre, correo o ID de usuario</label><div class="input-with-icon"><i data-lucide="search" aria-hidden="true"></i><input class="form-control" id="buscarUsuario" name="buscarUsuario" value="<%=h(request.getParameter("buscarUsuario"))%>" placeholder="Ej. nombre, correo o ID" maxlength="120" required></div></div><button class="btn primary" type="submit">Buscar cuenta</button><% if(request.getParameter("buscarUsuario")!=null){ %><a class="btn" href="<%=request.getContextPath()%>/soporte-tecnico#buscar-cuentas">Limpiar</a><% } %></form>

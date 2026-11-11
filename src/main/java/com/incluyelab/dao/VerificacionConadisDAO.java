@@ -41,6 +41,14 @@ public class VerificacionConadisDAO {
         }
     }
 
+    /** Devuelve el nombre de archivo del carnet CONADIS del usuario, o null si no existe solicitud. */
+    public String archivoCarnet(int idUsuario)throws SQLException {
+        try(Connection cn=Conexion.getConnection();PreparedStatement ps=cn.prepareStatement("SELECT carnet_archivo FROM verificaciones_conadis WHERE id_usuario=?")){
+            ps.setInt(1,idUsuario);
+            try(ResultSet rs=ps.executeQuery()){return rs.next()?rs.getString(1):null;}
+        }
+    }
+
     public VerificacionConadis obtenerPorUsuario(int idUsuario)throws SQLException {
         try(Connection cn=Conexion.getConnection();PreparedStatement ps=cn.prepareStatement(SELECT+"WHERE v.id_usuario=?")){
             ps.setInt(1,idUsuario);
