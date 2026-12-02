@@ -135,7 +135,7 @@ public class UsuarioDAO extends BaseDAO<Usuario> implements CrudDAO<Usuario> {
         }
         Passwords.requireStrong(usuario.getContrasena());
         String passwordHash = Passwords.hash(usuario.getContrasena());
-        return ejecutarEnTransaccion(cn -> insertarCuentaEnConexion(cn, usuario, passwordHash, rui, foto, false));
+        return ejecutarEnTransaccion(cn -> insertarCuentaEnConexion(cn, usuario, passwordHash, rui, foto, null, false));
     }
 
     /**
@@ -143,13 +143,32 @@ public class UsuarioDAO extends BaseDAO<Usuario> implements CrudDAO<Usuario> {
      * Evita insertar usuarios o bloquear RUIs antes de confirmar el código de 6 dígitos.
      */
     public int registrarCuentaVerificada(Usuario usuario, String passwordHash, String rui, String foto) throws SQLException {
+        return registrarCuentaVerificada(usuario, passwordHash, rui, foto, null);
+    }
+
+    /** Igual que el anterior, pero guarda el RUC en la ficha de la empresa (cuentas EMPRESA). */
+    public int registrarCuentaVerificada(Usuario usuario, String passwordHash, String rui, String foto, String ruc) throws SQLException {
         if (usuario == null || !Roles.esRegistroPublico(usuario.getRol())) {
             throw new IllegalArgumentException("El registro publico solo permite cuentas de postulante o empresa.");
         }
         if (passwordHash == null || !passwordHash.startsWith("pbkdf2$")) {
             throw new IllegalArgumentException("Credencial protegida no válida.");
         }
-        return ejecutarEnTransaccion(cn -> insertarCuentaEnConexion(cn, usuario, passwordHash, rui, foto, true));
+        return ejecutarEnTransaccion(cn -> insertarCuentaEnConexion(cn, usuario, passwordHash, rui, foto, ruc, true));
+    }
+
+    /** Indica si ya existe una empresa registrada con ese RUC. */
+    public boolean existeRuc(String ruc) throws SQLException {
+        if (ruc == null || ruc.isEmpty()) {
+            return false;
+        }
+        try (Connection cn = obtenerConexion();
+             PreparedStatement ps = cn.prepareStatement("SELECT 1 FROM empresas WHERE ruc = ?")) {
+            ps.setString(1, ruc);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
     }
 
     /**
@@ -164,7 +183,7 @@ public class UsuarioDAO extends BaseDAO<Usuario> implements CrudDAO<Usuario> {
         String passwordHash = Passwords.hash(usuario.getContrasena());
         int minutosOtp = Math.max(1, Configuracion.getInt(Configuracion.OTP_MINUTOS_VIGENCIA, CodigoOtpDAO.MINUTOS_EXPIRACION));
         return ejecutarEnTransaccion(cn -> {
-            int id = insertarCuentaEnConexion(cn, usuario, passwordHash, rui, foto, false);
+            int id = insertarCuentaEnConexion(cn, usuario, passwordHash, rui, foto, null, false);
             String codigoOtp = otpDao.generarOtp(
                     cn, id, usuario.getCorreo(),
                     CodigoOtpDAO.TIPO_VERIFICACION_CORREO, minutosOtp);
@@ -178,6 +197,7 @@ public class UsuarioDAO extends BaseDAO<Usuario> implements CrudDAO<Usuario> {
             String passwordHash,
             String rui,
             String foto,
+            String ruc,
             boolean correoVerificado) throws SQLException {
         String nombreLimpio = usuario.getNombre() == null ? "" : usuario.getNombre().trim();
         String correoLimpio = usuario.getCorreo() == null ? "" : usuario.getCorreo().trim().toLowerCase();
@@ -205,10 +225,21 @@ public class UsuarioDAO extends BaseDAO<Usuario> implements CrudDAO<Usuario> {
         }
 
         if (Roles.EMPRESA.equals(usuario.getRol())) {
+            if (ruc != null) {
+                try (PreparedStatement ps = cn.prepareStatement("SELECT 1 FROM empresas WHERE ruc = ?")) {
+                    ps.setString(1, ruc);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            throw new IllegalArgumentException("Ese RUC ya pertenece a una empresa registrada. Ingresa con esa cuenta o revisa el número.");
+                        }
+                    }
+                }
+            }
+            // Sin RUC (altas internas o antiguas) se conserva el marcador de ficha incompleta.
             String sqlEmpresa = "INSERT INTO empresas(id_usuario, razon_social, ruc, sector, sello_inclusivo, estado_revision) "
-                    + "VALUES(?, ?, '00000000000', '', 'Pendiente', 'pendiente')";
+                    + "VALUES(?, ?, ?, '', 'Pendiente', 'pendiente')";
             try (PreparedStatement ps = cn.prepareStatement(sqlEmpresa)) {
-                asignarParametros(ps, id, nombreLimpio);
+                asignarParametros(ps, id, nombreLimpio, ruc == null ? "00000000000" : ruc);
                 ps.executeUpdate();
             }
         }

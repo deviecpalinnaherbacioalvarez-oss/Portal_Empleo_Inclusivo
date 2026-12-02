@@ -17,6 +17,8 @@ public class RegistroPendiente implements Serializable {
     private String correo;
     private String passwordHash;
     private String ofertaId;
+    /** RUC de la empresa (solo cuentas EMPRESA); se guarda al crear la ficha tras verificar el correo. */
+    private String ruc;
     private String otpHash;
     private long otpExpiraMillis;
     private long otpUltimoEnvioMillis;
@@ -33,6 +35,8 @@ public class RegistroPendiente implements Serializable {
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public String getOfertaId() { return ofertaId; }
     public void setOfertaId(String ofertaId) { this.ofertaId = ofertaId; }
+    public String getRuc() { return ruc; }
+    public void setRuc(String ruc) { this.ruc = ruc; }
     public String getOtpHash() { return otpHash; }
     public void setOtpHash(String otpHash) { this.otpHash = otpHash; }
     public long getOtpExpiraMillis() { return otpExpiraMillis; }

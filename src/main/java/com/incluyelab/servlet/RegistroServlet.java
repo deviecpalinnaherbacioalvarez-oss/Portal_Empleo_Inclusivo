@@ -148,10 +148,25 @@ public class RegistroServlet extends HttpServlet {
             doGet(request, response);
             return;
         }
+        String ruc = null;
+        if (Roles.EMPRESA.equals(rol)) {
+            ruc = valor(request, "ruc").replaceAll("[\\s-]", "");
+            // Formato SUNAT: 11 dígitos, 10 (persona con negocio) o 20 (persona jurídica). No se consulta el padrón.
+            if (!ruc.matches("(10|20)[0-9]{9}")) {
+                request.setAttribute("error", "El RUC debe tener 11 dígitos y empezar con 10 o 20. Ejemplo: 20123456789.");
+                doGet(request, response);
+                return;
+            }
+        }
 
         try {
             if (DAOFactory.usuario().buscarPorCorreo(correo) != null) {
                 request.setAttribute("error", "Ese correo ya tiene una cuenta. Ingresa o utiliza otro correo.");
+                doGet(request, response);
+                return;
+            }
+            if (ruc != null && DAOFactory.usuario().existeRuc(ruc)) {
+                request.setAttribute("error", "Ese RUC ya pertenece a una empresa registrada. Ingresa con esa cuenta o revisa el número.");
                 doGet(request, response);
                 return;
             }
@@ -160,6 +175,7 @@ public class RegistroServlet extends HttpServlet {
             pendiente.setRol(rol);
             pendiente.setNombre(nombre);
             pendiente.setCorreo(correo);
+            pendiente.setRuc(ruc);
             pendiente.setPasswordHash(Passwords.hash(clave));
             if (oferta.matches("[0-9]{1,9}")) {
                 pendiente.setOfertaId(oferta);
@@ -281,7 +297,7 @@ public class RegistroServlet extends HttpServlet {
             if (Roles.EMPRESA.equals(pendiente.getRol())) {
                 Usuario empresa = crearObjetoUsuario(pendiente);
                 UsuarioDAO usuarioDao = DAOFactory.usuario();
-                int nuevoId = usuarioDao.registrarCuentaVerificada(empresa, pendiente.getPasswordHash(), null, null);
+                int nuevoId = usuarioDao.registrarCuentaVerificada(empresa, pendiente.getPasswordHash(), null, null, pendiente.getRuc());
                 Usuario creada = usuarioDao.obtenerActivo(nuevoId);
                 if (creada == null) {
                     throw new IllegalArgumentException("No se pudo activar la cuenta empresarial.");
@@ -305,6 +321,11 @@ public class RegistroServlet extends HttpServlet {
             session.removeAttribute("registroPendiente");
             request.setAttribute("error", "Ese correo ya tiene una cuenta. Ingresa o utiliza otro correo.");
             doGet(request, response);
+        } catch (IllegalArgumentException ex) {
+            // Por ejemplo, otra empresa registró el mismo RUC mientras se verificaba el correo.
+            session.removeAttribute("registroPendiente");
+            session.setAttribute("registroError", ex.getMessage());
+            response.sendRedirect(request.getContextPath() + "/registro");
         } catch (SQLException ex) {
             log("Error al completar verificación de correo en registro", ex);
             request.setAttribute("error", "No pudimos completar la verificación en este momento. Intenta nuevamente.");

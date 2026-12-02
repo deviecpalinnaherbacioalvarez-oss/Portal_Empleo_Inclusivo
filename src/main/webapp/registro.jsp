@@ -90,14 +90,20 @@
             <div id="step-1" class="step-panel" aria-labelledby="indicator-step-1">
                 <div class="field">
                     <label for="rol">Tipo de cuenta</label>
-                    <select class="form-select" id="rol" name="rol" required onchange="handleRolChange(this.value)">
+                    <select class="form-select" id="rol" name="rol" required onchange="handleRolChange(this.value, true)">
                         <option value="POSTULANTE" <%="POSTULANTE".equals(rolSeleccionado) || !esEmpresa ? "selected" : ""%>>Postulante: busco empleo inclusivo</option>
                         <option value="EMPRESA" <%=esEmpresa ? "selected" : ""%>>Empresa: busco talento</option>
                     </select>
+                    <p class="visually-hidden" id="rol-status" role="status" aria-live="polite"></p>
                 </div>
                 <div class="field">
-                    <label id="nombre-label" for="nombre">Nombre completo o Razón Social</label>
+                    <label id="nombre-label" for="nombre">Nombre completo</label>
                     <input class="form-control" id="nombre" name="nombre" autocomplete="name" maxlength="120" value="<%=h(request.getParameter("nombre"))%>" required placeholder="Ej. Alonso Gabriel Pazos">
+                </div>
+                <div class="field" id="ruc-field" hidden>
+                    <label for="ruc">RUC de la empresa</label>
+                    <input class="form-control" id="ruc" name="ruc" inputmode="numeric" maxlength="11" pattern="(10|20)[0-9]{9}" autocomplete="off" aria-describedby="ruc-ayuda" value="<%=h(request.getParameter("ruc"))%>" placeholder="Ej. 20123456789" disabled>
+                    <small class="muted" id="ruc-ayuda">11 dígitos, empieza con 10 o 20. Proyecto académico: no se consulta el padrón de SUNAT.</small>
                 </div>
 
                 <div class="field register-email">
@@ -155,10 +161,24 @@
                     ? 'Escribe la misma contraseña.'
                     : distintas ? 'Las contraseñas no coinciden.' : 'Las contraseñas coinciden.';
             }
-            function handleRolChange(rol) {
+            function handleRolChange(rol, anunciar) {
+                var empresa = rol === 'EMPRESA';
                 var step3 = document.getElementById('indicator-step-3');
                 if (step3) {
                     step3.style.display = rol === 'POSTULANTE' ? 'flex' : 'none';
+                }
+                // Una empresa se identifica por razón social y RUC; app.js actualiza la etiqueta del nombre.
+                var nombre = document.getElementById('nombre');
+                var ruc = document.getElementById('ruc');
+                nombre.placeholder = empresa ? 'Ej. Inversiones Andinas S.A.C.' : 'Ej. Alonso Gabriel Pazos';
+                nombre.autocomplete = empresa ? 'organization' : 'name';
+                document.getElementById('ruc-field').hidden = !empresa;
+                ruc.disabled = !empresa;
+                ruc.required = empresa;
+                if (anunciar) {
+                    document.getElementById('rol-status').textContent = empresa
+                        ? 'Cuenta de empresa seleccionada. Completa la razón social y el RUC.'
+                        : 'Cuenta de postulante seleccionada. Después de verificar tu correo se pedirá el carnet CONADIS.';
                 }
             }
             document.addEventListener('DOMContentLoaded', function() {

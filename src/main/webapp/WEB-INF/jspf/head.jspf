@@ -7,5 +7,5 @@
 <link rel="stylesheet" href="<%=request.getContextPath()%>/assets/css/styles.css?v=20261107-conversacion-menu-soporte">
 <script defer src="<%=request.getContextPath()%>/assets/vendor/bootstrap.bundle.min.js"></script>
 <script defer src="<%=request.getContextPath()%>/assets/vendor/lucide.min.js"></script>
-<script defer src="<%=request.getContextPath()%>/assets/js/app.js?v=20261028-registro-confirmacion"></script>
-<script defer src="<%=request.getContextPath()%>/assets/js/visual.js?v=20261107-conversacion-menu-soporte"></script>
+<script defer src="<%=request.getContextPath()%>/assets/js/app.js?v=20261201-registro-ruc"></script>
+<script defer src="<%=request.getContextPath()%>/assets/js/visual.js?v=20261201-voz-integrada"></script>

@@ -494,8 +494,14 @@
         if (el.id === 'confirmarContrasena') return 'Confirmar contraseña';
 
         if (el.id === 'correo') return 'Correo electrónico';
-        if (el.id === 'nombre') return 'Nombre completo';
-        if (el.id === 'rol') return 'Tipo de cuenta';
+        // Registro: el nombre cambia según el tipo de cuenta y se lee la opción elegida.
+        const rolEmpresa = document.getElementById('rol')?.value === 'EMPRESA';
+        if (el.id === 'nombre') return rolEmpresa ? 'Razón social de la empresa' : 'Nombre completo';
+        if (el.id === 'rol') {
+            const opcion = el.options[el.selectedIndex]?.textContent.trim() || '';
+            return 'Tipo de cuenta: ' + opcion;
+        }
+        if (el.id === 'ruc') return 'RUC de la empresa. 11 dígitos, empieza con 10 o 20';
         if (el.id === 'rui') return 'Código RUI o número de carnet CONADIS';
         if (el.id === 'dropArea') {
             const fileInput = document.getElementById('carnetFoto');
@@ -960,6 +966,7 @@
                     '#register-title',
                     '#rol',
                     '#nombre',
+                    '#ruc',
                     '#correo',
                     '#contrasena',
                     '#confirmarContrasena',
@@ -1632,6 +1639,14 @@
 
     // Manejo de activación del modo escritura por interacción de usuario
     document.addEventListener('input', () => { isTypingMode = true; });
+    // Al cambiar el tipo de cuenta en el registro se anuncia la opción elegida.
+    document.addEventListener('change', event => {
+        if (event.target.id !== 'rol') return;
+        const empresa = event.target.value === 'EMPRESA';
+        speak(getAuditoryLabel(event.target) + (empresa
+            ? '. Completa la razón social y el RUC.'
+            : '. Después de verificar tu correo se pedirá el carnet CONADIS.'));
+    });
     document.addEventListener('click', event => {
         const t = event.target;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') && t.type !== 'checkbox' && t.type !== 'radio' && t.type !== 'button' && t.type !== 'submit') {
