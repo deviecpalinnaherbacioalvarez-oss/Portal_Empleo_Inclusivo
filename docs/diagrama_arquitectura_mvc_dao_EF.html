@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Arquitectura MVC y DAO - IncluyeLab</title>
+<style>
+  body { margin:0; background:#fff; font-family: Arial, Helvetica, sans-serif; }
+  #lienzo { position:relative; width:1500px; height:880px; }
+  h1 { position:absolute; left:20px; top:-4px; font-size:20px; margin:0; }
+  .nota { position:absolute; left:20px; top:22px; font-size:12px; color:#444; }
+  svg { position:absolute; left:0; top:0; }
+  .clase { position:absolute; width:330px; background:#fff; border:1.5px solid #222; font-size:11.5px; box-sizing:border-box; }
+  .clase .cab { background:#dbe8f7; border-bottom:1.5px solid #222; text-align:center; padding:5px 4px; font-weight:bold; font-size:13px; }
+  .clase .cab small { display:block; font-weight:normal; font-style:italic; font-size:10.5px; }
+  .clase .sec { padding:3px 6px; border-bottom:1.5px solid #222; font-family: Consolas, "Courier New", monospace; line-height:15px; white-space:nowrap; }
+  .clase .sec:last-child { border-bottom:0; }
+  .clase.inter .cab { background:#efedff; }
+  .clase.ctrl .cab { background:#f9eeda; }
+  .clase.vista .cab { background:#e5f4e4; }
+  .capa { position:absolute; border:1.5px dashed #888; border-radius:6px; }
+  .capa span { position:absolute; left:10px; top:-10px; background:#fff; padding:0 6px; font-size:12px; font-weight:bold; color:#555; }
+  .rol { font-size:10.5px; fill:#555; font-style:italic; }
+</style></head>
+<body><div id="lienzo">
+<h1>IncluyeLab · Arquitectura MVC y patrón DAO (interfaz + clase concreta)</h1>
+<div class="nota">Vista = JSP · Controlador = Servlet + RequestDispatcher · Modelo = JavaBeans + DAO con JDBC. Los cinco CRUD implementan la interfaz CrudDAO.</div>
+<svg id="lineas" width="1500" height="880"></svg>
+</div>
+<script>
+const capas = [
+  { t:'VISTA (JSP)', x:10, y:60, w:360, h:300 },
+  { t:'CONTROLADOR (Servlets)', x:400, y:60, w:360, h:300 },
+  { t:'MODELO · acceso a datos (paquete com.incluyelab.dao)', x:10, y:400, w:1480, h:465 },
+];
+const C = (id, x, y, atr, met, css, este) => ({ id, x, y, atr, met, css, este });
+const clases = [
+  C('admin.jsp / empresa.jsp / postulante.jsp', 25, 85, [], ['listas con for sobre los JavaBeans','formularios POST con token csrf'], 'vista', 'vista JSP'),
+  C('AdminServlet', 415, 85, [], ['doGet(req, res): void','doPost(req, res): void','cargar(req): void'], 'ctrl', 'controlador'),
+  C('SeguimientoPostulacionServlet', 415, 235, [], ['doPost(req, res): void'], 'ctrl', 'controlador'),
+  C('DAOFactory', 800, 85, [], ['usuario(): UsuarioDAO','oferta(): OfertaDAO','postulacion(): PostulacionDAO','evaluacionRrhh(): EvaluacionRrhhDAO','incidenciaSoporte(): IncidenciaSoporteDAO','… (un método por DAO)'], '', 'fábrica'),
+  C('Conexion', 1160, 85, [], ['getConnection(): Connection'], '', 'config'),
+  C('CrudDAO<T>', 420, 425, [], ['create(obj: T, actorId: int): void','read(id: int): T','update(obj: T, actorId: int): void','delete(id: int, actorId: int): void','listar(): List<T>'], 'inter', 'interface'),
+  C('BaseDAO<T>', 900, 425, [], ['# obtenerConexion(): Connection','# consultarLista(sql, valores): List<T>','# consultarUno(sql, valores): T','# llamarProcedimiento(cn, llamada, valores): void','# ejecutarEnTransaccion(accion): R','# mapear(rs: ResultSet): T  {abstract}'], '', 'abstract'),
+  C('UsuarioDAO', 25, 720, [], ['create / read / update / delete / listar','crearInterno(u, actorId): int','actualizarInterno(u, actorId): boolean','eliminar(id, actorId): boolean','autenticar(correo, clave)'], ''),
+  C('OfertaDAO', 315, 720, [], ['create / read / update / delete / listar','guardar(o): void','actualizar(o): boolean','cerrar(idOferta, idEmpresa): void','buscarPublicas(filtro): List<Oferta>'], ''),
+  C('PostulacionDAO', 605, 720, [], ['create / read / update / delete / listar','registrar(idUsuario, idOferta): void','actualizarEstadoEmpresa(id, idEmp, est)','eliminarPorUsuario(id, idUsuario): void','eliminarPorEmpresa(id, idEmp): void'], ''),
+  C('EvaluacionRrhhDAO', 895, 720, [], ['create / read / update / delete / listar','guardar(ev, actorId): void','eliminar(id, actorId): void','listarPublicadasPorEmpresa(id)'], ''),
+  C('IncidenciaSoporteDAO', 1185, 720, [], ['create / read / update / delete / listar','crearInterna(inc, actorId): void','actualizar(inc, actorId): void','eliminar(id, actorId): void','desbloquearCuenta(actor, id): void'], ''),
+];
+const lienzo = document.getElementById('lienzo');
+for (const c of capas) { const d = document.createElement('div'); d.className = 'capa'; Object.assign(d.style, { left:c.x+'px', top:c.y+'px', width:c.w+'px', height:c.h+'px' }); d.innerHTML = `<span>${c.t}</span>`; lienzo.appendChild(d); }
+const caja = {};
+for (const c of clases) {
+  const d = document.createElement('div');
+  d.className = 'clase ' + c.css;
+  d.style.left = c.x + 'px'; d.style.top = c.y + 'px';
+  if (['UsuarioDAO','OfertaDAO','PostulacionDAO','EvaluacionRrhhDAO','IncidenciaSoporteDAO'].includes(c.id)) d.style.width = '282px';
+  const esc = s => s.replace(/</g,'&lt;');
+  d.innerHTML = `<div class="cab">${c.este ? `<small>«${c.este}»</small>` : ''}${esc(c.id)}</div>`
+    + (c.atr.length ? `<div class="sec">${c.atr.map(esc).join('<br>')}</div>` : '')
+    + `<div class="sec">${c.met.map(m => (m.startsWith('#') ? '' : '+ ') + esc(m)).join('<br>')}</div>`;
+  lienzo.appendChild(d); caja[c.id] = d;
+}
+const svg = document.getElementById('lineas'), ns = 'http://www.w3.org/2000/svg';
+const R = id => { const d = caja[id]; return { x:d.offsetLeft, y:d.offsetTop, w:d.offsetWidth, h:d.offsetHeight, cx:d.offsetLeft+d.offsetWidth/2, cy:d.offsetTop+d.offsetHeight/2 }; };
+function poli(pts, punteada) { const p = document.createElementNS(ns,'polyline'); p.setAttribute('points', pts.map(q=>q.join(',')).join(' ')); p.setAttribute('fill','none'); p.setAttribute('stroke','#222'); p.setAttribute('stroke-width','1.4'); if (punteada) p.setAttribute('stroke-dasharray','6 4'); svg.appendChild(p); }
+function punta(x, y, ux, uy, hueca) { // triángulo (herencia/realización) o flecha abierta (dependencia)
+  const L = 14, W = 8, px = -uy, py = ux;
+  const pts = [[x,y],[x-ux*L+px*W, y-uy*L+py*W],[x-ux*L-px*W, y-uy*L-py*W]];
+  const p = document.createElementNS(ns, hueca === 'flecha' ? 'polyline' : 'polygon');
+  p.setAttribute('points', (hueca === 'flecha' ? [pts[1],pts[0],pts[2]] : pts).map(q=>q.join(',')).join(' '));
+  p.setAttribute('fill', hueca === 'flecha' ? 'none' : '#fff'); p.setAttribute('stroke','#222'); p.setAttribute('stroke-width','1.4'); svg.appendChild(p);
+}
+function txt(x, y, t) { const e = document.createElementNS(ns,'text'); e.setAttribute('x',x); e.setAttribute('y',y); e.setAttribute('class','rol'); e.setAttribute('text-anchor','middle'); e.textContent = t; svg.appendChild(e); }
+// Cada DAO concreto: implementa CrudDAO (punteada, triángulo hueco) y extiende BaseDAO (continua, triángulo hueco).
+const daos = ['UsuarioDAO','OfertaDAO','PostulacionDAO','EvaluacionRrhhDAO','IncidenciaSoporteDAO'];
+const ci = R('CrudDAO<T>'), bd = R('BaseDAO<T>');
+const yImpl = 660, yExt = 690;
+for (const id of daos) {
+  const d = R(id);
+  poli([[d.cx - 30, d.y], [d.cx - 30, yImpl], [ci.cx, yImpl]], true);
+  poli([[d.cx + 30, d.y], [d.cx + 30, yExt], [bd.cx, yExt]], false);
+}
+poli([[ci.cx, yImpl], [ci.cx, ci.y + ci.h]], true); punta(ci.cx, ci.y + ci.h, 0, -1);
+poli([[bd.cx, yExt], [bd.cx, bd.y + bd.h]], false); punta(bd.cx, bd.y + bd.h, 0, -1);
+txt(ci.cx + 70, ci.y + ci.h + 18, 'implementa');
+txt(bd.cx + 60, bd.y + bd.h + 18, 'extiende');
+// Dependencias (punteada con flecha abierta).
+function dep(a, b, pts, rol) { poli(pts, true); const n = pts.length, ux = pts[n-1][0]-pts[n-2][0], uy = pts[n-1][1]-pts[n-2][1], l = Math.hypot(ux,uy); punta(pts[n-1][0], pts[n-1][1], ux/l, uy/l, 'flecha'); if (rol) txt((pts[0][0]+pts[n-1][0])/2, (pts[0][1]+pts[n-1][1])/2 - 6, rol); }
+const vj = R('admin.jsp / empresa.jsp / postulante.jsp'), as = R('AdminServlet'), sp = R('SeguimientoPostulacionServlet'), df = R('DAOFactory'), cx = R('Conexion');
+dep(0,0, [[as.x, as.cy], [vj.x + vj.w, as.cy]], 'forward');
+dep(0,0, [[vj.x + vj.w, sp.cy], [sp.x, sp.cy]], 'POST');
+dep(0,0, [[as.x + as.w, as.cy], [df.x, as.cy]], 'usa');
+dep(0,0, [[sp.x + sp.w, sp.cy], [df.x + 40, sp.cy], [df.x + 40, df.y + df.h]], 'usa');
+dep(0,0, [[df.cx, df.y + df.h], [df.cx, 395], [ci.cx, 395], [ci.cx, ci.y]], 'crea DAO');
+dep(0,0, [[bd.x + bd.w - 60, bd.y], [bd.x + bd.w - 60, 380], [cx.cx, 380], [cx.cx, cx.y + cx.h]], 'obtiene conexión JDBC');
+</script>
+</body></html>
