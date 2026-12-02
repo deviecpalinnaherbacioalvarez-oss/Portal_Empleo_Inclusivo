@@ -1,12 +1,18 @@
 USE portal_empleo_inclusivo;
 
+-- 1. Actualizar catálogo de notificaciones con NUEVO_MENSAJE
 ALTER TABLE notificaciones MODIFY tipo ENUM(
     'POSTULACION_ELIMINADA','OFERTA_ELIMINADA','REPORTE_SOPORTE','CONADIS_ESTADO',
     'CUENTA_DESBLOQUEADA','CLAVE_TEMPORAL','CLAVE_CAMBIADA','ACTIVIDAD_SOSPECHOSA',
     'MENSAJE_SOPORTE','NUEVO_MENSAJE'
 ) NOT NULL;
 
--- Conversaciones privadas entre la empresa propietaria de la oferta y el postulante.
+-- 2. Permitir el estado 'contratado' en postulaciones (ademas de 'aceptado')
+ALTER TABLE postulaciones MODIFY estado ENUM(
+    'pendiente', 'en revision', 'aceptado', 'contratado', 'rechazado'
+) NOT NULL DEFAULT 'pendiente';
+
+-- 3. Mensajeria privada entre la empresa y el postulante CONTRATADO.
 CREATE TABLE IF NOT EXISTS mensajes_postulacion (
     id_mensaje BIGINT AUTO_INCREMENT PRIMARY KEY,
     id_postulacion INT NOT NULL,

@@ -51,10 +51,8 @@ public final class Passwords {
     }
 
     public static boolean matches(String password, String stored) {
-        if (password == null || stored == null || password.length() > 100) return false;
-        // Existing academic accounts remain usable until their password is changed.
-        if (!stored.startsWith("pbkdf2$")) {
-            return MessageDigest.isEqual(password.getBytes(StandardCharsets.UTF_8), stored.getBytes(StandardCharsets.UTF_8));
+        if (password == null || stored == null || password.length() > 100 || !stored.startsWith("pbkdf2$")) {
+            return false;
         }
         try {
             String[] parts = stored.split("\\$");

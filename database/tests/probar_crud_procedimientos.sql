@@ -37,13 +37,32 @@ CALL sp_incidencia_listar('ACTOR',@soporte_prueba);
 CALL sp_incidencia_actualizar(@soporte_prueba,@incidencia_prueba,'Incidencia temporal actualizada','Descripción actualizada.','ACCESO','MEDIA','PENDIENTE','PENDIENTE','');
 CALL sp_incidencia_eliminar(@soporte_prueba,@incidencia_prueba);
 
+-- Modulo 1: Configuracion del sistema (Read y Update)
+SET @admin_prueba=(SELECT id_usuario FROM usuarios WHERE rol='ADMIN' AND estado='activo' ORDER BY id_usuario LIMIT 1);
+SET @cfg_id=(SELECT id_config FROM configuracion_sistema WHERE clave='login.max_intentos' LIMIT 1);
+CALL sp_config_listar();
+CALL sp_config_obtener('login.max_intentos');
+CALL sp_config_actualizar(@cfg_id,'5',@admin_prueba);
+CALL sp_config_obtener('login.max_intentos');
+
+-- Modulo 2: Catalogo de discapacidades (Create, Read, Update y Delete)
+SET @cod_disc_prueba=CONCAT('disc_tmp_',LEFT(REPLACE(UUID(),'-',''),12));
+CALL sp_discapacidad_crear(@cod_disc_prueba,'Discapacidad temporal CRUD',@disc_prueba);
+CALL sp_discapacidad_listar();
+CALL sp_discapacidad_actualizar(@disc_prueba,@cod_disc_prueba,'Discapacidad temporal actualizada');
+CALL sp_discapacidad_eliminar(@disc_prueba);
+
 ROLLBACK;
 SELECT IF(
     EXISTS(
         SELECT 1
         FROM usuarios
         WHERE correo = CONVERT(@correo_prueba USING utf8mb4) COLLATE utf8mb4_unicode_ci
+    ) OR EXISTS(
+        SELECT 1
+        FROM discapacidades
+        WHERE codigo = CONVERT(@cod_disc_prueba USING utf8mb4) COLLATE utf8mb4_unicode_ci
     ),
     'ERROR_QUEDARON_DATOS',
-    'CRUD_5_OK_ROLLBACK_LIMPIO'
+    'CRUD_7_MODULOS_OK_ROLLBACK_LIMPIO'
 ) AS resultado;

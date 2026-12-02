@@ -81,49 +81,12 @@
     }));
     const roleSelect = $('#rol');
     if (roleSelect && $('#nombre-label')) {
-        const updateName = () => { $('#nombre-label').textContent = roleSelect.value === 'EMPRESA' ? 'Razón social de la empresa' : 'Nombre completo'; };
+        const updateName = () => { $('#nombre-label').textContent = roleSelect.value === 'EMPRESA' ? 'Nombre de la empresa' : 'Nombre completo'; };
         updateName(); roleSelect.addEventListener('change', updateName);
     }
     window.lucide?.createIcons();
     const grid = $('#offer-grid');
     if (!grid) return;
-    const cards = $$('.offer-card', grid);
-    const stored = read('incluyelab.saved', []);
-    const saved = new Set(Array.isArray(stored) ? stored.map(String) : []);
-    let onlySaved = false;
-    function updateSaved() {
-        $$('[data-save]').forEach(button => {
-            const active = saved.has(button.dataset.save);
-            button.setAttribute('aria-pressed', String(active));
-            const title = button.closest('.offer-card').dataset.title;
-            button.setAttribute('aria-label', (active ? 'Quitar de guardadas: ' : 'Guardar ') + title);
-            button.title = active ? 'Quitar de guardadas' : 'Guardar oferta';
-        });
-        $('#saved-count').textContent = cards.filter(card => saved.has(card.dataset.id)).length;
-    }
-    function filterSaved(sync = true) {
-        let count = 0;
-        cards.forEach(card => {
-            const visible = !onlySaved || saved.has(card.dataset.id);
-            card.hidden = !visible;
-            if (visible) count++;
-        });
-        if (onlySaved) $('#result-count').textContent = count + (count === 1 ? ' empleo guardado en esta página' : ' empleos guardados en esta página');
-        $('#empty-results').hidden = onlySaved ? count > 0 : cards.length > 0;
-        $('#saved-note').hidden = !onlySaved;
-        if (sync) {
-            const url = new URL(window.location.href);
-            url.searchParams.delete('guardadas');
-            if (onlySaved) url.searchParams.set('guardadas','1');
-            history.replaceState({}, '', url);
-        }
-    }
-    function restoreFilters() {
-        const params = new URL(window.location.href).searchParams;
-        onlySaved = params.get('guardadas') === '1';
-        $('.saved-filter').setAttribute('aria-pressed', String(onlySaved));
-        filterSaved(false);
-    }
     function clearFilters() {
         window.location.assign((document.body.dataset.context || '') + '/inicio#ofertas');
     }
@@ -131,14 +94,6 @@
     $('#reset-results').addEventListener('click', clearFilters);
     $$('.filters input, .filters select, #sort').forEach(input => input.addEventListener('change', () => $('#job-search').requestSubmit()));
     $('#q').addEventListener('search', () => $('#job-search').requestSubmit());
-    $('.saved-filter').addEventListener('click', () => { onlySaved = !onlySaved; $('.saved-filter').setAttribute('aria-pressed', String(onlySaved)); filterSaved(); });
-    $$('[data-save]').forEach(button => button.addEventListener('click', () => {
-        const id = button.dataset.save;
-        if (saved.has(id)) saved.delete(id); else saved.add(id);
-        const persisted = write('incluyelab.saved', [...saved]);
-        updateSaved(); filterSaved();
-        notify(persisted ? (saved.has(id) ? 'Oferta guardada en este navegador.' : 'Oferta eliminada de guardadas.') : 'Tu navegador no permite guardar esta preferencia. Se conservará mientras esta página esté abierta.');
-    }));
     const dialog = $('#job-dialog');
     function openDetail(id, sync = true) {
         const template = document.getElementById('detail-' + id);
@@ -152,8 +107,102 @@
     $('[data-close-dialog]').addEventListener('click', () => dialog.close());
     dialog.addEventListener('click', event => { if (event.target === dialog) { const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close(); } });
     dialog.addEventListener('close', () => { const url = new URL(window.location.href); url.searchParams.delete('oferta'); history.replaceState({},'',url); });
-    window.addEventListener('popstate', () => { restoreFilters(); const id = new URL(window.location.href).searchParams.get('oferta'); if (id) openDetail(id,false); else if (dialog.open) dialog.close(); });
-    updateSaved(); restoreFilters();
+    window.addEventListener('popstate', () => { const id = new URL(window.location.href).searchParams.get('oferta'); if (id) openDetail(id,false); else if (dialog.open) dialog.close(); });
+    // Gestión de paneles independientes accesibles para la página principal
+    const portalPanels = {
+        empleos: { id: 'panel-empleos', title: 'Panel de búsqueda de empleos activado.', hash: '#ofertas', focusId: 'q' },
+        empresas: { id: 'panel-empresas', title: 'Panel de empresas activado.', hash: '#empresas', focusId: 'empresas-title' },
+        orientacion: { id: 'panel-orientacion', title: 'Panel de orientación y acompañamiento activado.', hash: '#orientacion', focusId: 'orientacion-title' }
+    };
+
+    function activarPanel(panelKey, anunciacion = false) {
+        if (!portalPanels[panelKey]) panelKey = 'empleos';
+        const target = portalPanels[panelKey];
+
+        Object.keys(portalPanels).forEach(key => {
+            const p = portalPanels[key];
+            const panelEl = document.getElementById(p.id);
+            const isTarget = (key === panelKey);
+
+            if (panelEl) {
+                if (isTarget) {
+                    panelEl.style.display = 'block';
+                    panelEl.removeAttribute('hidden');
+                    panelEl.removeAttribute('aria-hidden');
+                } else {
+                    panelEl.style.display = 'none';
+                    panelEl.setAttribute('hidden', '');
+                    panelEl.setAttribute('aria-hidden', 'true');
+                }
+            }
+            $$(`nav.nav a[data-seccion-target="${key}"]`).forEach(link => {
+                link.classList.toggle('active-nav-link', isTarget);
+                link.setAttribute('aria-current', isTarget ? 'page' : 'false');
+            });
+        });
+
+        if (anunciacion) {
+            if (window.speechSynthesis) {
+                try {
+                    window.speechSynthesis.cancel();
+                    const msg = new SpeechSynthesisUtterance(target.title);
+                    msg.lang = 'es-PE';
+                    window.speechSynthesis.speak(msg);
+                } catch(_) {}
+            }
+            const statusNode = $('[data-visual-status]');
+            if (statusNode) statusNode.textContent = target.title;
+
+            setTimeout(() => {
+                const focusTarget = document.getElementById(target.focusId) || document.getElementById(target.id);
+                if (focusTarget) {
+                    if (!focusTarget.hasAttribute('tabindex')) focusTarget.setAttribute('tabindex', '-1');
+                    focusTarget.focus();
+                    focusTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            }, 60);
+        }
+    }
+
+    if (document.getElementById('panel-empleos')) {
+        $$('[data-seccion-target]').forEach(link => {
+            link.addEventListener('click', event => {
+                const seccion = link.dataset.seccionTarget;
+                if (portalPanels[seccion]) {
+                    event.preventDefault();
+                    activarPanel(seccion, true);
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('seccion', seccion);
+                    url.hash = portalPanels[seccion].hash;
+                    history.pushState({ seccion }, '', url);
+                }
+            });
+        });
+
+        const syncInitialPanel = (anunciar = false) => {
+            const params = new URL(window.location.href).searchParams;
+            const seccionParam = params.get('seccion');
+            const hash = window.location.hash;
+            let targetKey = null;
+
+            if (seccionParam && portalPanels[seccionParam]) {
+                targetKey = seccionParam;
+            } else if (hash === '#empresas') {
+                targetKey = 'empresas';
+            } else if (hash === '#orientacion') {
+                targetKey = 'orientacion';
+            } else if (hash === '#ofertas') {
+                targetKey = 'empleos';
+            }
+            if (targetKey) {
+                activarPanel(targetKey, anunciar);
+            }
+        };
+
+        window.addEventListener('popstate', () => syncInitialPanel(false));
+        syncInitialPanel(false);
+    }
+
     const initialOffer = new URL(window.location.href).searchParams.get('oferta');
     if (initialOffer) openDetail(initialOffer, false);
 })();

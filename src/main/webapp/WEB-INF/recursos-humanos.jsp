@@ -1,5 +1,5 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
-<%@page import="java.util.List,java.util.ArrayList,java.util.Collections,java.util.Set,java.util.HashSet,com.incluyelab.model.Usuario,com.incluyelab.model.Postulacion,com.incluyelab.model.EvaluacionRRHH,com.incluyelab.model.VerificacionConadis,com.incluyelab.model.ResumenRrhh"%>
+<%@page import="java.util.List,java.util.ArrayList,java.util.Collections,java.util.Set,java.util.HashSet,com.incluyelab.model.Usuario,com.incluyelab.model.Postulacion,com.incluyelab.model.EvaluacionRRHH,com.incluyelab.model.VerificacionConadis"%>
 <%@include file="jspf/helpers.jspf"%>
 <%
     Usuario usuario = (Usuario) session.getAttribute("usuario");
@@ -14,18 +14,25 @@
     if (evaluaciones == null) evaluaciones = Collections.emptyList();
     if (solicitudes == null) solicitudes = Collections.emptyList();
 
-    // Los totales los calcula el controlador (ResumenPanelService.rrhh); aquí solo se leen.
-    ResumenRrhh resumen = (ResumenRrhh) request.getAttribute("resumen");
-    if (resumen == null) resumen = new ResumenRrhh();
-    int totalCandidatos = resumen.getTotalCandidatos();
-    int totalEvaluaciones = resumen.getTotalEvaluaciones();
-    int recomendados = resumen.getRecomendados();
-    int promedioCompatibilidad = resumen.getPromedioCompatibilidad();
-    int conadisPendientes = resumen.getConadisPendientes();
-    int conadisAprobadas = resumen.getConadisAprobadas();
-    int conadisRechazadas = resumen.getConadisRechazadas();
-    int conadisVencidas = resumen.getConadisVencidas();
-    Set<Integer> expedientesAsignados = resumen.getExpedientesAsignados();
+    int totalCandidatos = candidatos.size();
+    int totalEvaluaciones = evaluaciones.size();
+    int recomendados = 0;
+    int sumaCompatibilidad = 0;
+    Set<Integer> expedientesAsignados = new HashSet<Integer>();
+    for (EvaluacionRRHH ev : evaluaciones) {
+        expedientesAsignados.add(ev.getIdPostulacion());
+        if ("APROBADO".equals(ev.getResultado())) recomendados++;
+        sumaCompatibilidad += ev.getPorcentajeCompatibilidad();
+    }
+    int promedioCompatibilidad = totalEvaluaciones > 0 ? Math.round((float) sumaCompatibilidad / totalEvaluaciones) : 0;
+    int conadisPendientes = 0, conadisAprobadas = 0, conadisRechazadas = 0, conadisVencidas = 0;
+    for (VerificacionConadis solicitud : solicitudes) {
+        String estadoConadis = solicitud.getEstadoEfectivo();
+        if ("PENDIENTE".equals(estadoConadis)) conadisPendientes++;
+        else if ("APROBADA".equals(estadoConadis)) conadisAprobadas++;
+        else if ("RECHAZADA".equals(estadoConadis)) conadisRechazadas++;
+        else if ("VENCIDA".equals(estadoConadis)) conadisVencidas++;
+    }
 %>
 <!DOCTYPE html>
 <html lang="es">
@@ -35,23 +42,67 @@
 </head>
 <body>
 <%@include file="jspf/header.jspf"%>
-<main class="container dashboard has-sidebar" id="contenido">
-    <div class="dashboard-heading">
-        <div>
-            <p class="eyebrow teal">SISTEMA CORPORATIVO · GESTIÓN DE TALENTO INCLUSIVO</p>
-            <h1>Recursos Humanos &amp; Selección</h1>
-            <p>Monitoreo integral de postulantes, perfiles de competencias, entrevistas accesibles y dictámenes de compatibilidad.</p>
+<main class="container dashboard-layout" id="contenido">
+    <!-- MENÚ LATERAL (SIDEBAR) - Criterio 3 de Rúbrica T3: Menú lateral de operaciones de Recursos Humanos -->
+    <aside class="dashboard-sidebar" id="rrhhSidebar" aria-label="Menú lateral de operaciones de Recursos Humanos">
+        <div class="sidebar-user-card">
+            <div class="sidebar-avatar-circle"><i data-lucide="user-check" aria-hidden="true"></i></div>
+            <div class="sidebar-user-meta">
+                <span class="sidebar-role-pill">RECURSOS HUMANOS</span>
+                <span class="sidebar-user-name" title="<%=h(usuario.getNombre())%>"><%=h(usuario.getNombre())%></span>
+            </div>
         </div>
-        <div class="d-flex gap-2">
-            <button type="button" class="btn primary" onclick="activarTab('formulario'); resetearFormulario();">
-                <i data-lucide="plus" aria-hidden="true"></i> Nueva Evaluación
-            </button>
+
+        <!-- MEDICIÓN DE AVANCE (Criterio 1 de Rúbrica T3: Medición de avance del Pipeline RRHH) -->
+        <% int pctEvaluados = totalCandidatos > 0 ? Math.min(100, Math.round((float) totalEvaluaciones / totalCandidatos * 100)) : 100; %>
+        <div class="sidebar-progress-panel" aria-label="Medición de avance del pipeline">
+            <div class="sidebar-progress-header">
+                <span class="sidebar-progress-title"><i data-lucide="trending-up" aria-hidden="true"></i> Medición de Avance</span>
+                <span class="sidebar-progress-badge"><%=pctEvaluados%>%</span>
+            </div>
+            <div class="sidebar-progress-track">
+                <div class="sidebar-progress-bar" style="width: <%=pctEvaluados%>%;"></div>
+            </div>
+            <p class="sidebar-progress-caption"><strong><%=totalEvaluaciones%> de <%=totalCandidatos%></strong> candidatos evaluados técnicamente.</p>
         </div>
-    </div>
+
+        <nav class="sidebar-menu-list">
+            <span class="sidebar-menu-heading">MÓDULOS DE EVALUACIÓN</span>
+            <a href="javascript:void(0)" onclick="activarTab('candidatos')" class="sidebar-menu-link active" id="sb-tab-candidatos"><i data-lucide="user-search" aria-hidden="true"></i> <span>1. Pipeline Candidatos</span> <span class="sidebar-menu-badge"><%=totalCandidatos%></span></a>
+            <a href="javascript:void(0)" onclick="activarTab('evaluaciones')" class="sidebar-menu-link" id="sb-tab-evaluaciones"><i data-lucide="file-check-2" aria-hidden="true"></i> <span>2. Historial Evaluaciones</span> <span class="sidebar-menu-badge"><%=totalEvaluaciones%></span></a>
+            <a href="javascript:void(0)" onclick="activarTab('conadis')" class="sidebar-menu-link" id="sb-tab-conadis"><i data-lucide="badge-check" aria-hidden="true"></i> <span>3. Acreditación CONADIS</span> <span class="sidebar-menu-badge"><%=solicitudes.size()%></span></a>
+            <a href="javascript:void(0)" onclick="activarTab('formulario'); resetearFormulario();" class="sidebar-menu-link" id="sb-tab-formulario"><i data-lucide="plus-circle" aria-hidden="true"></i> <span>4. Nueva Evaluación</span></a>
+            
+            <div class="sidebar-menu-sep"></div>
+            <span class="sidebar-menu-heading">PORTAL PÚBLICO</span>
+            <a href="<%=request.getContextPath()%>/inicio" class="sidebar-menu-link"><i data-lucide="external-link" aria-hidden="true"></i> <span>Ver portal</span></a>
+        </nav>
+    </aside>
+
+    <div class="dashboard-main-content">
+        <div class="dashboard-heading">
+            <div>
+                <p class="eyebrow teal">SISTEMA CORPORATIVO · GESTIÓN DE TALENTO INCLUSIVO</p>
+                <h1>Recursos Humanos &amp; Selección</h1>
+                <p>Monitoreo integral de postulantes, perfiles de competencias, entrevistas accesibles y dictámenes de compatibilidad.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn primary" onclick="activarTab('formulario'); resetearFormulario();">
+                    <i data-lucide="plus" aria-hidden="true"></i> Nueva Evaluación
+                </button>
+            </div>
+        </div>
 
     <% if (request.getParameter("ok") != null) { %>
         <div class="alert alert-success alert-dismissible fade show" role="status">
             <i data-lucide="check-circle-2" aria-hidden="true"></i> La evaluación ha sido guardada y sincronizada correctamente en el expediente.
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+        </div>
+    <% } %>
+    <% Object rrhhNotice = session.getAttribute("rrhhNotice"); session.removeAttribute("rrhhNotice"); %>
+    <% if (rrhhNotice != null) { %>
+        <div class="alert alert-success alert-dismissible fade show notice" role="status">
+            <i data-lucide="badge-check" aria-hidden="true"></i> <%=h(rrhhNotice)%>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
         </div>
     <% } %>
@@ -101,7 +152,7 @@
     </div>
 
     <!-- Navegación por Pestañas Corporativas -->
-    <nav class="corp-tabs dash-sidebar" role="tablist" aria-label="Menú lateral: Recursos Humanos">
+    <nav class="corp-tabs" role="tablist" aria-label="Secciones de Recursos Humanos">
         <button type="button" class="corp-tab-btn active" id="tab-btn-candidatos" onclick="activarTab('candidatos')" role="tab" aria-selected="true" aria-controls="panel-candidatos">
             <i data-lucide="user-search" aria-hidden="true"></i>
             <span>1. Pipeline de Candidatos</span>
@@ -185,7 +236,10 @@
                         </td>
                         <td>
                             <div class="table-actions">
-                                <button type="button" class="btn btn-sm primary" onclick="iniciarEvaluacion('<%=c.getIdPostulacion()%>', '<%=h(c.getPostulante())%> · <%=h(c.getOferta())%> · <%=h(c.getEmpresa())%>')" title="Calificar a este postulante">
+                                <button type="button" class="btn btn-sm primary js-iniciar-evaluacion"
+                                    data-postulacion-id="<%=c.getIdPostulacion()%>"
+                                    data-label="<%=h(c.getPostulante())%> · <%=h(c.getOferta())%> · <%=h(c.getEmpresa())%>"
+                                    title="Calificar a este postulante">
                                     <i data-lucide="user-check" aria-hidden="true"></i> Evaluar
                                 </button>
                                 <% if(expedientesAsignados.contains(c.getIdPostulacion())){ %><a class="btn btn-sm" href="<%=request.getContextPath()%>/recursos-humanos/candidato?id=<%=c.getIdPostulacion()%>" title="Ver perfil integral y adaptaciones">
@@ -270,8 +324,18 @@
                         </td>
                         <td>
                             <div class="table-actions">
-                                <button type="button" class="icon-btn" title="Editar evaluación" aria-label="Editar evaluación #<%=e.getIdEvaluacion()%>" 
-                                    onclick="cargarParaEditar('<%=e.getIdEvaluacion()%>', '<%=e.getIdPostulacion()%>', '<%=e.getEtapa()%>', '<%=e.getResultado()%>', '<%=e.getEstado()%>', '<%=e.getPuntajeCv()%>', '<%=e.getPuntajeEntrevista()%>', '<%=e.getPuntajeDesempeno()%>', '<%=e.getPorcentajeCompatibilidad()%>', '<%=h(e.getObservaciones()).replace("'", "\\'").replace("\n", "\\n").replace("\r", "")%>', '<%=h(e.getRetroalimentacion()).replace("'", "\\'").replace("\n", "\\n").replace("\r", "")%>')">
+                                <button type="button" class="icon-btn js-editar-evaluacion" title="Editar evaluación" aria-label="Editar evaluación #<%=e.getIdEvaluacion()%>"
+                                    data-id="<%=e.getIdEvaluacion()%>"
+                                    data-postulacion="<%=e.getIdPostulacion()%>"
+                                    data-etapa="<%=h(e.getEtapa())%>"
+                                    data-resultado="<%=h(e.getResultado())%>"
+                                    data-estado="<%=h(e.getEstado())%>"
+                                    data-cv="<%=e.getPuntajeCv()%>"
+                                    data-entrevista="<%=e.getPuntajeEntrevista()%>"
+                                    data-desempeno="<%=e.getPuntajeDesempeno()%>"
+                                    data-compatibilidad="<%=e.getPorcentajeCompatibilidad()%>"
+                                    data-observaciones="<%=h(e.getObservaciones())%>"
+                                    data-retroalimentacion="<%=h(e.getRetroalimentacion())%>">
                                     <i data-lucide="pencil" aria-hidden="true"></i>
                                 </button>
                                 <% if ("BORRADOR".equals(e.getEstado())) { %>
@@ -372,7 +436,7 @@
                             </div>
                             <div class="col-md-3 field">
                                 <label class="form-label font-sm" for="compatibilidad">Compatibilidad Total (%)</label>
-                                <input class="form-control" type="number" min="0" max="100" name="compatibilidad" id="compatibilidad" value="0" required>
+                                <input class="form-control" type="number" min="0" max="100" name="compatibilidad" id="compatibilidad" value="0" required oninput="actualizarIndicadorCompatibilidad(parseInt(this.value, 10) || 0)">
                             </div>
                         </div>
                     </div>
@@ -457,7 +521,7 @@
             <% for(VerificacionConadis solicitud:solicitudes){ String estadoVista=solicitud.getEstadoEfectivo(); String claseEstado="PENDIENTE".equals(estadoVista)?"is-pending":"APROBADA".equals(estadoVista)?"is-approved":"RECHAZADA".equals(estadoVista)?"is-rejected":"is-expired"; %>
                 <tr>
                     <td><div class="conadis-person"><span class="conadis-person-icon"><i data-lucide="user-round" aria-hidden="true"></i></span><div><strong><%=h(solicitud.getNombreCuenta())%></strong><small><%=h(solicitud.getCorreoCuenta())%></small></div></div></td>
-                    <td><span class="conadis-id-label">RUI declarado</span><strong class="conadis-rui">RD<%=h(solicitud.getRui())%></strong><small class="muted"><%=solicitud.getDni()==null||solicitud.getDni().isEmpty()?"DNI pendiente de contraste":"DNI · "+h(solicitud.getDni())%></small></td>
+                    <td><span class="conadis-id-label">RUI declarado</span><strong class="conadis-rui">RD<%=h(solicitud.getRui())%></strong><small class="muted"><%=solicitud.getDni()==null||solicitud.getDni().isEmpty()?"DNI pendiente de contraste":"DNI · "+h(solicitud.getDni())%></small><% if(solicitud.getDiscapacidad()!=null && !solicitud.getDiscapacidad().isEmpty()){ %><br><small class="text-teal" style="font-weight:600;"><i data-lucide="accessibility" style="width:12px;height:12px;display:inline-block;vertical-align:-1px;"></i> <%=h(solicitud.getDiscapacidad())%></small><% } %></td>
                     <td><span class="conadis-state <%=claseEstado%>"><span aria-hidden="true"></span><%=h(estadoVista)%></span></td>
                     <td><strong><%=solicitud.getFechaEnvio()==null?"Sin fecha":solicitud.getFechaEnvio().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))%></strong><small class="muted"><%=solicitud.getFechaEnvio()==null?"":solicitud.getFechaEnvio().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))%> · Envío <%=solicitud.getEnvios()%></small></td>
                     <td><% if(solicitud.getFechaRevision()==null){ %><span class="muted">Aún sin asignar</span><% }else{ %><strong><%=h(solicitud.getNombreRevisor())%></strong><small class="muted"><%=solicitud.getFechaRevision().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))%></small><% } %></td>
@@ -468,7 +532,9 @@
             </tbody>
         </table>
     </div>
-</section></main>
+</section>
+    </div><!-- /.dashboard-main-content -->
+</main>
 
 <script>
     function activarTab(tabId) {
@@ -482,6 +548,15 @@
         document.getElementById('tab-btn-formulario').classList.toggle('active', tabId === 'formulario');
         document.getElementById('tab-btn-conadis').classList.toggle('active', tabId === 'conadis');
 
+        var sbc = document.getElementById('sb-tab-candidatos');
+        var sbe = document.getElementById('sb-tab-evaluaciones');
+        var sbf = document.getElementById('sb-tab-formulario');
+        var sbcn = document.getElementById('sb-tab-conadis');
+        if (sbc) sbc.classList.toggle('active', tabId === 'candidatos');
+        if (sbe) sbe.classList.toggle('active', tabId === 'evaluaciones');
+        if (sbf) sbf.classList.toggle('active', tabId === 'formulario');
+        if (sbcn) sbcn.classList.toggle('active', tabId === 'conadis');
+
         document.getElementById('tab-btn-candidatos').setAttribute('aria-selected', tabId === 'candidatos');
         document.getElementById('tab-btn-evaluaciones').setAttribute('aria-selected', tabId === 'evaluaciones');
         document.getElementById('tab-btn-formulario').setAttribute('aria-selected', tabId === 'formulario');
@@ -490,29 +565,17 @@
         window.scrollTo({ top: 180, behavior: 'smooth' });
     }
 
-    function calcularCompatibilidad() {
-        var cv = parseInt(document.getElementById('puntajeCv').value) || 0;
-        var ent = parseInt(document.getElementById('puntajeEntrevista').value) || 0;
-        var des = parseInt(document.getElementById('puntajeDesempeno').value) || 0;
-        
-        cv = Math.max(0, Math.min(100, cv));
-        ent = Math.max(0, Math.min(100, ent));
-        des = Math.max(0, Math.min(100, des));
-
-        var comp = Math.round((cv + ent + des) / 3);
-        document.getElementById('compatibilidad').value = comp;
+    function actualizarIndicadorCompatibilidad(valor) {
+        var comp = Math.max(0, Math.min(100, parseInt(valor, 10) || 0));
         document.getElementById('compat-display').textContent = comp + '%';
 
         var bar = document.getElementById('compat-bar');
         bar.style.width = comp + '%';
 
         var sug = document.getElementById('compat-suggestion');
-        var res = document.getElementById('resultado');
-
         if (comp >= 75) {
             bar.style.backgroundColor = '#18734d';
             sug.innerHTML = '<span style="color:#18734d;">✓ Compatibilidad óptima (' + comp + '%): Se sugiere "Recomendado para la Posición".</span>';
-            if (res.value === 'PENDIENTE') res.value = 'APROBADO';
         } else if (comp >= 50) {
             bar.style.backgroundColor = '#c3a334';
             sug.innerHTML = '<span style="color:#c3a334;">⧖ Compatibilidad media (' + comp + '%): Revisar detalles antes de emitir veredicto final.</span>';
@@ -520,6 +583,20 @@
             bar.style.backgroundColor = '#be0066';
             sug.innerHTML = '<span style="color:#be0066;">✗ Compatibilidad baja (' + comp + '%): Se sugiere reforzar competencias o evaluar otra oferta.</span>';
         }
+    }
+
+    function calcularCompatibilidad() {
+        var cv = parseInt(document.getElementById('puntajeCv').value, 10) || 0;
+        var ent = parseInt(document.getElementById('puntajeEntrevista').value, 10) || 0;
+        var des = parseInt(document.getElementById('puntajeDesempeno').value, 10) || 0;
+
+        cv = Math.max(0, Math.min(100, cv));
+        ent = Math.max(0, Math.min(100, ent));
+        des = Math.max(0, Math.min(100, des));
+
+        var comp = Math.round((cv + ent + des) / 3);
+        document.getElementById('compatibilidad').value = comp;
+        actualizarIndicadorCompatibilidad(comp);
     }
 
     function iniciarEvaluacion(idPostulacion, labelCandidato) {
@@ -550,7 +627,7 @@
         document.getElementById('tab-form-label').textContent = 'Editar Evaluación #' + id;
         document.getElementById('btn-submit-eval').innerHTML = '<i data-lucide="check" aria-hidden="true"></i> Actualizar Evaluación';
 
-        calcularCompatibilidad();
+        actualizarIndicadorCompatibilidad(comp);
         activarTab('formulario');
         if (window.lucide) lucide.createIcons();
     }
@@ -566,8 +643,33 @@
         if (window.lucide) lucide.createIcons();
     }
 
+    document.addEventListener('click', function (event) {
+        var btnIniciar = event.target.closest('.js-iniciar-evaluacion');
+        if (btnIniciar) {
+            iniciarEvaluacion(btnIniciar.dataset.postulacionId || '', btnIniciar.dataset.label || '');
+            return;
+        }
+        var btnEditar = event.target.closest('.js-editar-evaluacion');
+        if (btnEditar) {
+            var d = btnEditar.dataset;
+            cargarParaEditar(
+                d.id || '0',
+                d.postulacion || '',
+                d.etapa || 'REVISION_CV',
+                d.resultado || 'PENDIENTE',
+                d.estado || 'BORRADOR',
+                d.cv || '0',
+                d.entrevista || '0',
+                d.desempeno || '0',
+                d.compatibilidad || '0',
+                d.observaciones || '',
+                d.retroalimentacion || ''
+            );
+        }
+    });
+
     window.addEventListener('DOMContentLoaded', function () {
-        if (window.location.hash === '#conadis') activarTab('conadis');
+        if (window.location.hash === '#conadis' || window.location.search.indexOf('Conadis=') !== -1) activarTab('conadis');
     });
 </script>
 

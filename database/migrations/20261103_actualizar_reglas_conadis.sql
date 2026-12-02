@@ -36,7 +36,7 @@ BEGIN
 END$$
 CREATE TRIGGER bd_conadis_auditada BEFORE DELETE ON verificaciones_conadis FOR EACH ROW
 BEGIN
- SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Las solicitudes CONADIS auditadas no se eliminan.';
+ IF OLD.id_revisor IS NOT NULL OR OLD.estado<>'PENDIENTE' OR EXISTS(SELECT 1 FROM historial_verificaciones_conadis h WHERE h.id_verificacion=OLD.id_verificacion AND h.id_revisor IS NOT NULL) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Las solicitudes CONADIS auditadas no se eliminan.'; END IF;
 END$$
 DELIMITER ;
 

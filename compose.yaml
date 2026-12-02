@@ -45,6 +45,10 @@ services:
       MAIL_AUTH: "false"
       MAIL_STARTTLS: "false"
       MAIL_FROM: ${MAIL_FROM:-no-reply@incluyelab.local}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-IncluyeLab}
+      AUTH_2FA_ENABLED: ${AUTH_2FA_ENABLED:-true}
       CATALINA_OPTS: -Duser.home=/var/lib/incluyelab -Dfile.encoding=UTF-8
       TZ: America/Lima
     ports:

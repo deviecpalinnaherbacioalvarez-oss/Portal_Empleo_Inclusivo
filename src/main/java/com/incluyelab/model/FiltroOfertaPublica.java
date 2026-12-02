@@ -11,7 +11,7 @@ public class FiltroOfertaPublica {
     private static final Set<String> ADAPTACIONES = Set.of("movilidad", "visual", "auditiva", "flexible", "pausas");
     private String texto = "";
     private String ubicacion = "";
-    private Integer idEmpresa;
+    private List<Integer> idsEmpresa = Collections.emptyList();
     private List<String> modalidades = Collections.emptyList();
     private List<String> adaptaciones = Collections.emptyList();
     private String orden = "recent";
@@ -22,8 +22,13 @@ public class FiltroOfertaPublica {
     public void setTexto(String value) { texto = limitar(value, 100); }
     public String getUbicacion() { return ubicacion; }
     public void setUbicacion(String value) { ubicacion = limitar(value, 100); }
-    public Integer getIdEmpresa() { return idEmpresa; }
-    public void setIdEmpresa(Integer value) { idEmpresa = value != null && value > 0 ? value : null; }
+    public List<Integer> getIdsEmpresa() { return idsEmpresa; }
+    public void setIdsEmpresa(List<Integer> values) { this.idsEmpresa = values != null ? values : Collections.emptyList(); }
+    public Integer getIdEmpresa() { return idsEmpresa.isEmpty() ? null : idsEmpresa.get(0); }
+    public void setIdEmpresa(Integer value) {
+        if (value != null && value > 0) this.idsEmpresa = Collections.singletonList(value);
+        else this.idsEmpresa = Collections.emptyList();
+    }
     public List<String> getModalidades() { return modalidades; }
     public void setModalidades(String[] values) { modalidades = validar(values, MODALIDADES); }
     public List<String> getAdaptaciones() { return adaptaciones; }

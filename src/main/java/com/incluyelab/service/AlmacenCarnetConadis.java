@@ -1,5 +1,6 @@
 package com.incluyelab.service;
 
+import com.incluyelab.model.VerificacionConadis;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -13,6 +14,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 import javax.imageio.ImageIO;
+import javax.servlet.ServletContext;
 import javax.servlet.http.Part;
 
 public final class AlmacenCarnetConadis {
@@ -28,11 +30,11 @@ public final class AlmacenCarnetConadis {
         if (!TIPOS.contains(tipo)) throw new IllegalArgumentException("La fotografía debe estar en formato JPG, JPEG o PNG.");
 
         BufferedImage origen;
-        try (InputStream in = parte.getInputStream()) { origen = ImageIO.read(in); }
-        if (origen == null) throw new IllegalArgumentException("El archivo no contiene una imagen JPG o PNG válida.");
-        long pixeles = (long) origen.getWidth() * origen.getHeight();
-        if (origen.getWidth() < 200 || origen.getHeight() < 200 || origen.getWidth() > 8000 || origen.getHeight() > 8000 || pixeles > 40_000_000L) {
-            throw new IllegalArgumentException("La fotografía debe ser legible, tener al menos 200x200 píxeles y un tamaño de imagen razonable.");
+        try (InputStream in = parte.getInputStream()) {
+            origen = ImagenSegura.leerValidandoDimensiones(
+                    in, 200, 200, 8000, 8000, 40_000_000L,
+                    "El archivo no contiene una imagen JPG o PNG válida.",
+                    "La fotografía debe ser legible, tener al menos 200x200 píxeles y un tamaño de imagen razonable.");
         }
 
         BufferedImage limpia = new BufferedImage(origen.getWidth(), origen.getHeight(), BufferedImage.TYPE_INT_RGB);
@@ -66,6 +68,67 @@ public final class AlmacenCarnetConadis {
         Path archivo=legado.resolve(nombreInterno).normalize();
         if(!archivo.startsWith(legado))throw new IllegalArgumentException("Referencia de imagen no válida.");
         return archivo;
+    }
+
+    /** Devuelve la ruta interna en /WEB-INF/demo/ si la referencia demo es válida, o null en caso contrario. */
+    public static String resolverRutaDemo(String archivo) {
+        if (archivo == null) {
+            return null;
+        }
+        String limpio = archivo.trim();
+        if (!limpio.startsWith("demo:")) {
+            return null;
+        }
+        String nombre = limpio.substring("demo:".length());
+        if (!nombre.matches("conadis-[a-z0-9-]+\\.(png|jpg)")) {
+            return null;
+        }
+        return "/WEB-INF/demo/" + nombre;
+    }
+
+    /** Devuelve la ruta legible en disco si existe el archivo regular del carnet, o null si falta o es inválida. */
+    public static Path resolverLecturaDisponible(String archivo) {
+        if (archivo == null) {
+            return null;
+        }
+        String limpio = archivo.trim();
+        if (limpio.isEmpty() || limpio.startsWith("demo:")) {
+            return null;
+        }
+        try {
+            Path file = resolverLectura(limpio);
+            return Files.isRegularFile(file) ? file : null;
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    /** Indica si la fotografía del carnet CONADIS está realmente disponible en el servidor o en /WEB-INF/demo/. */
+    public static boolean estaDisponible(String archivo, ServletContext context) {
+        if (archivo == null) {
+            return false;
+        }
+        String limpio = archivo.trim();
+        if (limpio.isEmpty()) {
+            return false;
+        }
+        if (limpio.startsWith("demo:")) {
+            String rutaDemo = resolverRutaDemo(limpio);
+            if (rutaDemo == null || context == null) {
+                return false;
+            }
+            try (InputStream in = context.getResourceAsStream(rutaDemo)) {
+                return in != null;
+            } catch (IOException ex) {
+                return false;
+            }
+        }
+        return resolverLecturaDisponible(limpio) != null;
+    }
+
+    /** Sobrecarga conveniente para validar la disponibilidad de la imagen de una verificación CONADIS. */
+    public static boolean estaDisponible(VerificacionConadis verificacion, ServletContext context) {
+        return verificacion != null && estaDisponible(verificacion.getCarnetArchivo(), context);
     }
 
     public static void eliminarSiExiste(String nombreInterno) {

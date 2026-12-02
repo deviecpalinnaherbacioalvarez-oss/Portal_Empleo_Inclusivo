@@ -26,12 +26,13 @@
     <div class="conadis-review-grid">
         <section class="conadis-document-panel" aria-labelledby="documento-title">
             <div class="conadis-panel-heading"><span><i data-lucide="id-card" aria-hidden="true"></i></span><div><p>Documento protegido</p><h2 id="documento-title">Carnet presentado</h2></div></div>
-            <% if(v.isTieneImagen()){ %>
+            <% boolean conadisImagenDisponible = com.incluyelab.service.AlmacenCarnetConadis.estaDisponible(v, application); %>
+            <% if(conadisImagenDisponible){ %>
                 <a class="conadis-secure-preview" href="<%=request.getContextPath()%>/conadis-foto?usuario=<%=v.getIdUsuario()%>" target="_blank" rel="noopener" aria-label="Ampliar fotografía privada del carnet CONADIS"><img src="<%=request.getContextPath()%>/conadis-foto?usuario=<%=v.getIdUsuario()%>" alt="Carnet CONADIS enviado por <%=h(v.getNombreCuenta())%>"><span><i data-lucide="maximize-2" aria-hidden="true"></i> Ampliar documento</span></a>
             <% }else{ %>
-                <div class="conadis-no-document"><i data-lucide="file-x-2" aria-hidden="true"></i><strong>Documento no disponible</strong><span>La solicitud no puede aprobarse sin una fotografía legible.</span></div>
+                <div class="conadis-no-document"><i data-lucide="file-x-2" aria-hidden="true"></i><strong>Documento no disponible</strong><span><%=v.isTieneImagen() ? "El archivo registrado no se encuentra disponible en este servidor." : "La solicitud no puede aprobarse sin una fotografía legible."%></span></div>
             <% } %>
-            <dl class="conadis-document-meta"><div><dt>RUI declarado</dt><dd>RD<%=h(v.getRui())%></dd></div><div><dt>Fecha de envío</dt><dd><%=v.getFechaEnvio()==null?"Sin fecha":v.getFechaEnvio().format(fechaHora)%></dd></div><div><dt>Número de envíos</dt><dd><%=v.getEnvios()%></dd></div><div><dt>Tratamiento</dt><dd>Acceso restringido</dd></div></dl>
+            <dl class="conadis-document-meta"><div><dt>RUI declarado</dt><dd>RD<%=h(v.getRui())%></dd></div><div><dt>Fecha de envío</dt><dd><%=v.getFechaEnvio()==null?"Sin fecha":v.getFechaEnvio().format(fechaHora)%></dd></div><div><dt>Número de envíos</dt><dd><%=v.getEnvios()%></dd></div><div><dt>Tipo de discapacidad</dt><dd><%=v.getDiscapacidad()!=null && !v.getDiscapacidad().isEmpty() ? h(v.getDiscapacidad()) : "A registrar en resolución"%></dd></div><div><dt>Tratamiento</dt><dd>Acceso restringido</dd></div></dl>
         </section>
 
         <section class="conadis-decision-panel" aria-labelledby="resolucion-title">
@@ -46,7 +47,17 @@
                         <div class="field"><label for="dni">DNI del titular</label><input class="form-control" id="dni" name="dni" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" data-dato-carnet value="<%=h(request.getParameter("dni"))%>"></div>
                         <div class="field"><label for="nombres">Nombres</label><input class="form-control" id="nombres" name="nombres" maxlength="80" data-dato-carnet value="<%=h(request.getParameter("nombres"))%>"></div>
                         <div class="field"><label for="apellidos">Apellidos</label><input class="form-control" id="apellidos" name="apellidos" maxlength="80" data-dato-carnet value="<%=h(request.getParameter("apellidos"))%>"></div>
-                        <div class="field conadis-full-field"><label for="fechaCaducidad">Fecha de caducidad</label><input class="form-control" id="fechaCaducidad" name="fechaCaducidad" type="date" data-dato-carnet value="<%=h(request.getParameter("fechaCaducidad"))%>"></div>
+                        <div class="field"><label for="fechaCaducidad">Fecha de caducidad</label><input class="form-control" id="fechaCaducidad" name="fechaCaducidad" type="date" data-dato-carnet value="<%=h(request.getParameter("fechaCaducidad"))%>"></div>
+                        <div class="field"><label for="idDiscapacidad">Tipo de discapacidad</label><select class="form-select" id="idDiscapacidad" name="idDiscapacidad" data-dato-carnet><option value="">Selecciona tipo según carnet</option><%
+                            List<com.incluyelab.dao.VerificacionConadisDAO.DiscapacidadOpcion> listaDisc = (List<com.incluyelab.dao.VerificacionConadisDAO.DiscapacidadOpcion>) request.getAttribute("discapacidades");
+                            if (listaDisc != null) {
+                                String selectedDisc = request.getParameter("idDiscapacidad");
+                                int currentId = (selectedDisc != null && selectedDisc.trim().matches("[0-9]{1,9}")) ? Integer.parseInt(selectedDisc.trim()) : v.getIdDiscapacidad();
+                                for (com.incluyelab.dao.VerificacionConadisDAO.DiscapacidadOpcion opc : listaDisc) {
+                        %><option value="<%=opc.getId()%>" <%=currentId == opc.getId() ? "selected" : ""%>><%=h(opc.getNombre())%></option><%
+                                }
+                            }
+                        %></select></div>
                         <div class="field conadis-full-field"><label for="motivo">Observación o motivo</label><textarea class="form-control" id="motivo" name="motivo" maxlength="1000" rows="4" placeholder="Describe el contraste realizado o el motivo de la observación"><%=h(request.getParameter("motivo"))%></textarea><small>Obligatorio para rechazo o vencimiento.</small></div>
                     </div>
                     <button class="btn primary conadis-submit-decision" type="submit"><i data-lucide="save" aria-hidden="true"></i> Guardar resolución</button>
@@ -54,11 +65,11 @@
                 <script>document.getElementById('decision').addEventListener('change',function(){var aprobar=this.value==='aprobar';document.querySelectorAll('[data-dato-carnet]').forEach(function(campo){if(!campo.readOnly)campo.required=aprobar;});document.getElementById('motivo').required=this.value==='rechazar'||this.value==='vencer';});</script>
             <% }else if("APROBADA".equals(v.getEstado())){ %>
                 <div class="conadis-resolution-summary is-approved"><i data-lucide="badge-check" aria-hidden="true"></i><div><strong>Identidad revisada internamente</strong><span>La solicitud se encuentra habilitada para el uso de las funciones de postulante.</span></div></div>
-                <dl class="conadis-resolved-data"><div><dt>Titular</dt><dd><%=h(v.getNombres())%> <%=h(v.getApellidos())%></dd></div><div><dt>DNI</dt><dd><%=h(v.getDni())%></dd></div><div><dt>Caducidad</dt><dd><%=h(v.getFechaCaducidad())%></dd></div><div><dt>Responsable</dt><dd><%=h(v.getNombreRevisor())%></dd></div></dl>
+                <dl class="conadis-resolved-data"><div><dt>Titular</dt><dd><%=h(v.getNombres())%> <%=h(v.getApellidos())%></dd></div><div><dt>DNI</dt><dd><%=h(v.getDni())%></dd></div><div><dt>Discapacidad</dt><dd><%=v.getDiscapacidad()!=null && !v.getDiscapacidad().isEmpty() ? h(v.getDiscapacidad()) : "No especificada"%></dd></div><div><dt>Caducidad</dt><dd><%=h(v.getFechaCaducidad())%></dd></div><div><dt>Responsable</dt><dd><%=h(v.getNombreRevisor())%></dd></div></dl>
                 <form method="post" action="<%=request.getContextPath()%>/revision-conadis" class="conadis-expire-form"><input type="hidden" name="csrf" value="<%=h(session.getAttribute("revisionConadisCsrf"))%>"><input type="hidden" name="id" value="<%=v.getIdUsuario()%>"><input type="hidden" name="decision" value="vencer"><div class="field"><label for="motivo">Motivo para marcar como vencida</label><textarea class="form-control" id="motivo" name="motivo" minlength="10" maxlength="1000" rows="3" required></textarea></div><button class="btn" type="submit"><i data-lucide="calendar-x" aria-hidden="true"></i> Marcar como vencida</button></form>
             <% }else{ %>
                 <div class="conadis-resolution-summary <%=claseEstado%>"><i data-lucide="<%="RECHAZADA".equals(estadoVista)?"circle-x":"calendar-x"%>" aria-hidden="true"></i><div><strong>Expediente <%=h(estadoVista.toLowerCase())%></strong><span>El postulante puede corregir y reenviar sus datos desde su sesión.</span></div></div>
-                <dl class="conadis-resolved-data"><div><dt>Estado</dt><dd><%=h(estadoVista)%></dd></div><div><dt>Motivo</dt><dd><%=h(v.getMotivo())%></dd></div><div><dt>Responsable</dt><dd><%=h(v.getNombreRevisor())%></dd></div><div><dt>Fecha</dt><dd><%=v.getFechaRevision()==null?"Sin fecha":v.getFechaRevision().format(fechaHora)%></dd></div></dl>
+                <dl class="conadis-resolved-data"><div><dt>Estado</dt><dd><%=h(estadoVista)%></dd></div><div><dt>Discapacidad</dt><dd><%=v.getDiscapacidad()!=null && !v.getDiscapacidad().isEmpty() ? h(v.getDiscapacidad()) : "No registrada"%></dd></div><div><dt>Motivo</dt><dd><%=h(v.getMotivo())%></dd></div><div><dt>Responsable</dt><dd><%=h(v.getNombreRevisor())%></dd></div><div><dt>Fecha</dt><dd><%=v.getFechaRevision()==null?"Sin fecha":v.getFechaRevision().format(fechaHora)%></dd></div></dl>
             <% } %>
         </section>
     </div>

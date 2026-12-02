@@ -6,7 +6,8 @@ public final class Permisos {
 
     public static String rolRequerido(String ruta) {
         if (ruta == null) return null;
-        if (ruta.equals("/revision-empresa") || ruta.equals("/admin") || ruta.equals("/admin.jsp"))
+        if (ruta.equals("/revision-empresa") || ruta.equals("/admin") || ruta.equals("/admin.jsp")
+                || ruta.startsWith("/admin/"))
             return Roles.ADMINISTRADOR_CENTRAL;
         if (ruta.equals("/revision-conadis") || ruta.equals("/recursos-humanos") || ruta.equals("/recursos-humanos/candidato"))
             return Roles.RECURSOS_HUMANOS;

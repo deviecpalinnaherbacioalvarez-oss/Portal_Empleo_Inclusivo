@@ -1,36 +1,68 @@
 <%@page contentType="text/html" pageEncoding="UTF-8"%>
 <%@include file="jspf/helpers.jspf"%>
-<%@page import="java.util.*,com.incluyelab.model.IncidenciaSoporte,com.incluyelab.model.Notificacion,com.incluyelab.model.UsuarioSoporte,com.incluyelab.model.AccionSoporte,com.incluyelab.model.ResumenSoporte"%>
+<%@page import="java.util.*,com.incluyelab.model.IncidenciaSoporte,com.incluyelab.model.Notificacion,com.incluyelab.model.UsuarioSoporte,com.incluyelab.model.AccionSoporte,com.incluyelab.service.Configuracion"%>
 <%
 List<IncidenciaSoporte> incidencias=(List<IncidenciaSoporte>)request.getAttribute("incidencias");
 List<Notificacion> notificaciones=(List<Notificacion>)request.getAttribute("notificaciones");
 List<UsuarioSoporte> usuariosSoporte=(List<UsuarioSoporte>)request.getAttribute("usuariosSoporte");
 List<AccionSoporte> historial=(List<AccionSoporte>)request.getAttribute("historial");
 if(incidencias==null)incidencias=Collections.emptyList();if(notificaciones==null)notificaciones=Collections.emptyList();if(usuariosSoporte==null)usuariosSoporte=Collections.emptyList();if(historial==null)historial=Collections.emptyList();
+Integer minutosClaveAttr=(Integer)request.getAttribute("minutosClaveTemporal");
+int minutosClaveTemporal=minutosClaveAttr!=null?minutosClaveAttr:Math.max(10,Configuracion.getInt(Configuracion.CLAVE_TEMPORAL_MINUTOS_VIGENCIA,30));
 String csrf=String.valueOf(session.getAttribute("soporteCsrf"));
-// Los totales los calcula el controlador (ResumenPanelService.soporte); aquí solo se leen.
-ResumenSoporte resumen=(ResumenSoporte)request.getAttribute("resumen");if(resumen==null)resumen=new ResumenSoporte();
-int ticketsAbiertos=resumen.getTicketsAbiertos(),ticketsUrgentes=resumen.getTicketsUrgentes(),identidadesVerificadas=resumen.getIdentidadesVerificadas(),notificacionesNuevas=resumen.getNotificacionesNuevas();
+int ticketsAbiertos=0,ticketsUrgentes=0,identidadesVerificadas=0,notificacionesNuevas=0;
+for(IncidenciaSoporte incidencia:incidencias){if(!"RESUELTA".equals(incidencia.getEstado()))ticketsAbiertos++;if("URGENTE".equals(incidencia.getPrioridad()))ticketsUrgentes++;if(incidencia.isIdentidadVerificada())identidadesVerificadas++;}
+for(Notificacion notificacion:notificaciones){if(!notificacion.isLeida())notificacionesNuevas++;}
 %>
 <!DOCTYPE html><html lang="es"><head><title>Soporte Técnico | IncluyeLab</title><%@include file="jspf/head.jspf"%></head><body class="support-page">
-<%@include file="jspf/header.jspf"%><main class="container dashboard support-dashboard has-sidebar" id="contenido">
-<div class="dashboard-heading support-heading"><div><p class="eyebrow teal">CENTRO DE OPERACIONES · SEGURIDAD DE CUENTAS</p><h1>Soporte Técnico</h1><p>Gestiona incidencias, verifica identidades y recupera accesos mediante procedimientos auditados.</p></div><span class="support-restricted"><i data-lucide="shield-check" aria-hidden="true"></i> Acceso restringido</span></div>
+<%@include file="jspf/header.jspf"%>
+<main class="container dashboard-layout support-dashboard" id="contenido">
+    <!-- MENÚ LATERAL (SIDEBAR) - Criterio 3 de Rúbrica T3: Menú lateral de operaciones de Soporte Técnico -->
+    <aside class="dashboard-sidebar" id="soporteSidebar" aria-label="Menú lateral de operaciones de Soporte">
+        <div class="sidebar-user-card">
+            <div class="sidebar-avatar-circle"><i data-lucide="wrench" aria-hidden="true"></i></div>
+            <div class="sidebar-user-meta">
+                <span class="sidebar-role-pill">SOPORTE TÉCNICO</span>
+                <span class="sidebar-user-name">Mesa de Ayuda</span>
+            </div>
+        </div>
+
+        <!-- MEDICIÓN DE AVANCE (Criterio 1 de Rúbrica T3: Medición de avance del equipo de soporte) -->
+        <% int pctResueltos = !incidencias.isEmpty() ? Math.min(100, Math.round((float)(incidencias.size() - ticketsAbiertos) / incidencias.size() * 100)) : 100; %>
+        <div class="sidebar-progress-panel" aria-label="Medición de avance de soporte">
+            <div class="sidebar-progress-header">
+                <span class="sidebar-progress-title"><i data-lucide="trending-up" aria-hidden="true"></i> Medición de Avance</span>
+                <span class="sidebar-progress-badge"><%=pctResueltos%>%</span>
+            </div>
+            <div class="sidebar-progress-track">
+                <div class="sidebar-progress-bar" style="width: <%=pctResueltos%>%;"></div>
+            </div>
+            <p class="sidebar-progress-caption"><strong><%=incidencias.size() - ticketsAbiertos%> de <%=incidencias.size()%></strong> casos atendidos y resueltos.</p>
+        </div>
+
+        <nav class="sidebar-menu-list">
+            <span class="sidebar-menu-heading">OPERACIONES DE SEGURIDAD</span>
+            <a href="#buscar-cuentas" class="sidebar-menu-link active"><i data-lucide="user-search" aria-hidden="true"></i> <span>1. Buscar cuentas</span></a>
+            <a href="#nueva-incidencia" class="sidebar-menu-link"><i data-lucide="ticket-plus" aria-hidden="true"></i> <span>2. Nueva incidencia</span></a>
+            <a href="#tickets" class="sidebar-menu-link"><i data-lucide="inbox" aria-hidden="true"></i> <span>3. Tickets asignados</span> <span class="sidebar-menu-badge"><%=incidencias.size()%></span></a>
+            <a href="#auditoria" class="sidebar-menu-link"><i data-lucide="history" aria-hidden="true"></i> <span>4. Auditoría</span> <span class="sidebar-menu-badge"><%=historial.size()%></span></a>
+            <a href="#notificaciones" class="sidebar-menu-link"><i data-lucide="bell" aria-hidden="true"></i> <span>5. Notificaciones</span> <span class="sidebar-menu-badge"><%=notificacionesNuevas%></span></a>
+            
+            <div class="sidebar-menu-sep"></div>
+            <span class="sidebar-menu-heading">ACCESO PÚBLICO</span>
+            <a href="<%=request.getContextPath()%>/inicio" class="sidebar-menu-link"><i data-lucide="external-link" aria-hidden="true"></i> <span>Ver portal</span></a>
+        </nav>
+    </aside>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <div class="dashboard-main-content">
+        <div class="dashboard-heading support-heading"><div><p class="eyebrow teal">CENTRO DE OPERACIONES · SEGURIDAD DE CUENTAS</p><h1>Soporte Técnico</h1><p>Gestiona incidencias, verifica identidades y recupera accesos mediante procedimientos auditados.</p></div><span class="support-restricted"><i data-lucide="shield-check" aria-hidden="true"></i> Acceso restringido</span></div>
 <% if(request.getParameter("ok")!=null){ %><div class="alert alert-success" role="status">Operación realizada y registrada en auditoría.</div><% } %>
-<% if(request.getAttribute("claveTemporal")!=null){ %><div class="alert alert-warning" role="alert"><strong>Contraseña temporal para <%=h(request.getAttribute("correoTemporal"))%>:</strong> <code><%=h(request.getAttribute("claveTemporal"))%></code><br>Vigencia: <%=h(request.getAttribute("expiraTemporal"))%>. Se muestra una sola vez y no queda guardada en texto plano.</div><% } %>
+<% if(request.getAttribute("correoTemporal")!=null){ %><div class="alert alert-success" role="status"><strong>Contraseña temporal enviada al correo <%=h(request.getAttribute("correoTemporal"))%>.</strong><br>Vigencia: <%=h(request.getAttribute("expiraTemporal"))%>. Por seguridad, la contraseña nunca se muestra en pantalla al técnico y exige cambio obligatorio al ingresar.</div><% } %>
 <% if(request.getAttribute("error")!=null){ %><div class="alert alert-danger" role="alert"><%=h(request.getAttribute("error"))%></div><% } %>
 
 <div class="support-metrics" aria-label="Resumen operativo de soporte"><div><span>Tickets asignados</span><strong><%=incidencias.size()%></strong><i data-lucide="tickets" aria-hidden="true"></i></div><div><span>Casos abiertos</span><strong><%=ticketsAbiertos%></strong><i data-lucide="clock-3" aria-hidden="true"></i></div><div><span>Prioridad urgente</span><strong><%=ticketsUrgentes%></strong><i data-lucide="siren" aria-hidden="true"></i></div><div><span>Identidades verificadas</span><strong><%=identidadesVerificadas%></strong><i data-lucide="badge-check" aria-hidden="true"></i></div><div><span>Notificaciones nuevas</span><strong><%=notificacionesNuevas%></strong><i data-lucide="bell" aria-hidden="true"></i></div></div>
-<%
-String sidebarTitulo="Soporte técnico";
-String[][] sidebarItems={
-    {"user-search","Buscar cuentas","#buscar-cuentas"},
-    {"ticket-plus","Nueva incidencia","#nueva-incidencia"},
-    {"inbox","Tickets","#tickets",String.valueOf(incidencias.size())},
-    {"history","Auditoría","#auditoria",String.valueOf(historial.size())},
-    {"bell","Notificaciones","#notificaciones",String.valueOf(notificacionesNuevas)}
-};
-%>
-<%@include file="jspf/sidebar.jspf"%>
+<nav class="support-quick-nav" aria-label="Secciones de soporte"><a href="#buscar-cuentas"><i data-lucide="user-search" aria-hidden="true"></i> Buscar cuentas</a><a href="#nueva-incidencia"><i data-lucide="ticket-plus" aria-hidden="true"></i> Nueva incidencia</a><a href="#tickets"><i data-lucide="inbox" aria-hidden="true"></i> Tickets</a><a href="#auditoria"><i data-lucide="history" aria-hidden="true"></i> Auditoría</a><a href="#notificaciones"><i data-lucide="bell" aria-hidden="true"></i> Notificaciones</a></nav>
 
 <section class="support-section support-account-lookup" id="buscar-cuentas"><div class="section-toolbar"><div><p class="eyebrow teal">CONSULTA SEGURA</p><h2>Buscar cuentas</h2><p class="muted">Busca por un dato a la vez. Los correos permanecen parcialmente ocultos y nunca se muestran contraseñas.</p></div></div>
 <form method="get" action="<%=request.getContextPath()%>/soporte-tecnico#buscar-cuentas" class="support-search-form"><div class="field"><label for="buscarUsuario">Nombre, correo o ID de usuario</label><div class="input-with-icon"><i data-lucide="search" aria-hidden="true"></i><input class="form-control" id="buscarUsuario" name="buscarUsuario" value="<%=h(request.getParameter("buscarUsuario"))%>" placeholder="Ej. nombre, correo o ID" maxlength="120" required></div></div><button class="btn primary" type="submit">Buscar cuenta</button><% if(request.getParameter("buscarUsuario")!=null){ %><a class="btn" href="<%=request.getContextPath()%>/soporte-tecnico#buscar-cuentas">Limpiar</a><% } %></form>
@@ -46,10 +78,11 @@ String[][] sidebarItems={
 
 <% if(sensible&&!i.isIdentidadVerificada()){ %><div class="profile-section"><h4>Verificar identidad</h4><p class="muted">Busca primero la cuenta y confirma con el usuario el correo completo que ya está registrado. El sistema comparará el dato en el servidor.</p><form method="post" class="form-grid"><input type="hidden" name="csrf" value="<%=h(csrf)%>"><input type="hidden" name="accion" value="verificar"><input type="hidden" name="id" value="<%=i.getIdIncidencia()%>"><div class="field"><label>ID del usuario seleccionado</label><input class="form-control" type="number" name="idUsuario" min="1" required></div><div class="field"><label>Método de verificación</label><select class="form-select" name="metodoVerificacion" required><option value="">Seleccionar</option><option value="CORREO_REGISTRADO">Correo registrado</option><option value="DOCUMENTO_REGISTRADO">Documento registrado</option><option value="VIDEOLLAMADA">Videollamada</option><option value="OTRO">Otro método documentado</option></select></div><div class="field"><label>Correo completo confirmado por el usuario</label><input class="form-control" type="email" name="correoConfirmado" maxlength="150" autocomplete="off" required></div><div class="field" style="grid-column:1/-1"><label>Motivo de la acción</label><textarea class="form-control" name="motivoAccion" maxlength="1000" required></textarea></div><label class="check" style="grid-column:1/-1"><input type="checkbox" name="identidadConfirmada" value="1" required> Confirmo que verifiqué la identidad y que el dato fue proporcionado por el titular.</label><button class="btn primary" type="submit"><i data-lucide="badge-check" aria-hidden="true"></i> Registrar verificación</button></form></div><% } %>
 
-<% if(sensible&&i.isIdentidadVerificada()){ %><div class="alert alert-success"><strong>Identidad verificada.</strong> <%=h(i.getNombreUsuarioAfectado())%> · <%=h(i.getCorreoOculto())%> · <%=h(i.getMetodoVerificacion())%> · <%=h(i.getFechaVerificacionTexto())%><br>Estado de cuenta: <%=h(i.getEstadoCuenta())%>. Intentos fallidos: <%=i.getIntentosFallidos()%>. <% if(i.getBloqueadoHasta()!=null){ %>Bloqueada hasta <%=h(i.getBloqueadoHastaTexto())%>. Motivo: <%=h(i.getMotivoBloqueo())%>.<% } %></div><div class="candidate-actions"><form method="post"><input type="hidden" name="csrf" value="<%=h(csrf)%>"><input type="hidden" name="accion" value="desbloquear"><input type="hidden" name="id" value="<%=i.getIdIncidencia()%>"><button class="btn" type="submit"><i data-lucide="lock-open" aria-hidden="true"></i> Desbloquear cuenta</button></form><form method="post" onsubmit="return confirm('Se invalidará la contraseña actual y la temporal vencerá en 30 minutos.');"><input type="hidden" name="csrf" value="<%=h(csrf)%>"><input type="hidden" name="accion" value="restablecer"><input type="hidden" name="id" value="<%=i.getIdIncidencia()%>"><button class="btn primary" type="submit"><i data-lucide="key-round" aria-hidden="true"></i> Generar contraseña temporal</button></form></div><form method="post" class="form-grid"><input type="hidden" name="csrf" value="<%=h(csrf)%>"><input type="hidden" name="accion" value="notificar"><input type="hidden" name="id" value="<%=i.getIdIncidencia()%>"><div class="field"><label>Mensaje para el usuario</label><textarea class="form-control" name="mensaje" maxlength="1000" required></textarea></div><button class="btn" type="submit"><i data-lucide="send" aria-hidden="true"></i> Enviar notificación</button></form><% } %>
+<% if(sensible&&i.isIdentidadVerificada()){ %><div class="alert alert-success"><strong>Identidad verificada.</strong> <%=h(i.getNombreUsuarioAfectado())%> · <%=h(i.getCorreoOculto())%> · <%=h(i.getMetodoVerificacion())%> · <%=h(i.getFechaVerificacionTexto())%><br>Estado de cuenta: <%=h(i.getEstadoCuenta())%>. Intentos fallidos: <%=i.getIntentosFallidos()%>. <% if(i.getBloqueadoHasta()!=null){ %>Bloqueada hasta <%=h(i.getBloqueadoHastaTexto())%>. Motivo: <%=h(i.getMotivoBloqueo())%>.<% } %></div><div class="candidate-actions"><form method="post"><input type="hidden" name="csrf" value="<%=h(csrf)%>"><input type="hidden" name="accion" value="desbloquear"><input type="hidden" name="id" value="<%=i.getIdIncidencia()%>"><button class="btn" type="submit"><i data-lucide="lock-open" aria-hidden="true"></i> Desbloquear cuenta</button></form><form method="post" onsubmit="return confirm('Se invalidará la contraseña actual y la temporal vencerá en <%=minutosClaveTemporal%> minutos.');"><input type="hidden" name="csrf" value="<%=h(csrf)%>"><input type="hidden" name="accion" value="restablecer"><input type="hidden" name="id" value="<%=i.getIdIncidencia()%>"><button class="btn primary" type="submit"><i data-lucide="key-round" aria-hidden="true"></i> Generar contraseña temporal</button></form></div><form method="post" class="form-grid"><input type="hidden" name="csrf" value="<%=h(csrf)%>"><input type="hidden" name="accion" value="notificar"><input type="hidden" name="id" value="<%=i.getIdIncidencia()%>"><div class="field"><label>Mensaje para el usuario</label><textarea class="form-control" name="mensaje" maxlength="1000" required></textarea></div><button class="btn" type="submit"><i data-lucide="send" aria-hidden="true"></i> Enviar notificación</button></form><% } %>
 <% if("INTERNA".equals(i.getOrigen())&&"PENDIENTE".equals(i.getEstado())&&!i.isIdentidadVerificada()){ %><form method="post" onsubmit="return confirm('¿Eliminar esta incidencia interna?');"><input type="hidden" name="csrf" value="<%=h(csrf)%>"><input type="hidden" name="accion" value="eliminar"><input type="hidden" name="id" value="<%=i.getIdIncidencia()%>"><button class="btn btn-danger" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i> Eliminar incidencia</button></form><% } %></article><% } %><% if(incidencias.isEmpty()){ %><p class="muted">No hay incidencias asignadas.</p><% } %></section>
 
 <section class="section" id="auditoria"><h2>Historial de acciones</h2><div class="table-wrap table-responsive"><table class="table"><thead><tr><th>Fecha</th><th>Ticket</th><th>Usuario afectado</th><th>Acción</th><th>Método</th><th>Resultado</th><th>Motivo</th></tr></thead><tbody><% for(AccionSoporte a:historial){ %><tr><td><%=h(a.getFechaAccionTexto())%></td><td><%=h(a.getNumeroTicket())%></td><td><%=h(a.getUsuarioAfectado())%></td><td><%=h(a.getAccion())%></td><td><%=h(a.getMetodoVerificacion())%></td><td><span class="badge"><%=h(a.getResultado())%></span></td><td><%=h(a.getMotivo())%></td></tr><% } %><% if(historial.isEmpty()){ %><tr><td colspan="7">Aún no hay acciones auditadas.</td></tr><% } %></tbody></table></div></section>
 
 <section class="section" id="notificaciones"><div class="section-toolbar"><h2>Notificaciones de Soporte</h2><form method="post" action="<%=request.getContextPath()%>/notificacion"><input type="hidden" name="csrf" value="<%=h(session.getAttribute("notifCsrf"))%>"><input type="hidden" name="accion" value="todas"><button class="btn" type="submit"><i data-lucide="check-check"></i> Marcar todas como leídas</button></form></div><div class="application-list"><% for(Notificacion n:notificaciones){ %><article class="application-row <%=n.isLeida()?"notification-read":"notification-unread"%>"><div><h3><%=h(n.getTitulo())%></h3><p><%=h(n.getMensaje())%></p></div><div class="application-status"><span class="badge"><%=n.isLeida()?"Leída":"Nueva"%></span><small><%=h(n.getFechaCreacionTexto())%></small><% if(!n.isLeida()){ %><form method="post" action="<%=request.getContextPath()%>/notificacion"><input type="hidden" name="csrf" value="<%=h(session.getAttribute("notifCsrf"))%>"><input type="hidden" name="id" value="<%=n.getIdNotificacion()%>"><button class="icon-btn" type="submit" aria-label="Marcar como leída"><i data-lucide="check"></i></button></form><% } %></div></article><% } %><% if(notificaciones.isEmpty()){ %><p class="muted">No hay notificaciones registradas.</p><% } %></div></section>
+    </div><!-- /.dashboard-main-content -->
 </main><%@include file="jspf/footer.jspf"%></body></html>

@@ -8,11 +8,15 @@ INSERT INTO procedimientos_esperados(nombre) VALUES
 ('sp_oferta_listar_empresa'),('sp_oferta_listar_todas'),('sp_oferta_listar_publicas'),('sp_oferta_crear'),('sp_oferta_actualizar'),('sp_oferta_cerrar'),
 ('sp_postulacion_listar'),('sp_postulacion_crear'),('sp_postulacion_actualizar_empresa'),('sp_postulacion_eliminar_usuario'),('sp_postulacion_eliminar_empresa'),
 ('sp_evaluacion_listar'),('sp_evaluacion_crear'),('sp_evaluacion_actualizar'),('sp_evaluacion_eliminar'),
-('sp_incidencia_listar'),('sp_incidencia_crear_interna'),('sp_incidencia_crear_externa'),('sp_incidencia_actualizar'),('sp_incidencia_eliminar');
+('sp_incidencia_listar'),('sp_incidencia_crear_interna'),('sp_incidencia_crear_externa'),('sp_incidencia_actualizar'),('sp_incidencia_eliminar'),
+('sp_config_listar'),('sp_config_obtener'),('sp_config_actualizar'),
+('sp_discapacidad_listar'),('sp_discapacidad_crear'),('sp_discapacidad_actualizar'),('sp_discapacidad_eliminar');
 
 SELECT requisito
 FROM (
     SELECT 'tabla discapacidades' requisito, EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='discapacidades') ok
+    UNION ALL SELECT 'tabla configuracion_sistema',EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='configuracion_sistema')
+    UNION ALL SELECT 'parametros iniciales configuracion_sistema',(SELECT COUNT(*)>=10 FROM configuracion_sistema)
     UNION ALL SELECT 'tabla verificaciones_conadis',EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='verificaciones_conadis')
     UNION ALL SELECT 'tabla historial_verificaciones_conadis',EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='historial_verificaciones_conadis')
     UNION ALL SELECT 'tabla auditoria_soporte',EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='auditoria_soporte')
@@ -30,7 +34,7 @@ FROM (
     UNION ALL SELECT 'trigger CONADIS insertar',EXISTS(SELECT 1 FROM information_schema.triggers WHERE trigger_schema=DATABASE() AND trigger_name='bi_conadis_obligatoria')
     UNION ALL SELECT 'trigger CONADIS actualizar',EXISTS(SELECT 1 FROM information_schema.triggers WHERE trigger_schema=DATABASE() AND trigger_name='bu_conadis_obligatoria')
     UNION ALL SELECT 'trigger CONADIS eliminar',EXISTS(SELECT 1 FROM information_schema.triggers WHERE trigger_schema=DATABASE() AND trigger_name='bd_conadis_auditada')
-    UNION ALL SELECT '25 procedimientos CRUD T2 con nombres exactos',NOT EXISTS(SELECT 1 FROM procedimientos_esperados p WHERE NOT EXISTS(SELECT 1 FROM information_schema.routines r WHERE r.routine_schema=DATABASE() AND r.routine_type='PROCEDURE' AND r.routine_name=p.nombre))
+    UNION ALL SELECT '32 procedimientos CRUD y configuracion con nombres exactos',NOT EXISTS(SELECT 1 FROM procedimientos_esperados p WHERE NOT EXISTS(SELECT 1 FROM information_schema.routines r WHERE r.routine_schema=DATABASE() AND r.routine_type='PROCEDURE' AND r.routine_name=p.nombre))
 ) comprobaciones
 WHERE ok=0;
 
@@ -38,6 +42,8 @@ SELECT IF(SUM(ok)=COUNT(*),'INSTALACION_COMPLETA','INSTALACION_INCOMPLETA') AS r
        SUM(ok) AS requisitos_correctos,COUNT(*) AS requisitos_totales
 FROM (
     SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='discapacidades') ok
+    UNION ALL SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='configuracion_sistema')
+    UNION ALL SELECT (SELECT COUNT(*)>=10 FROM configuracion_sistema)
     UNION ALL SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='verificaciones_conadis')
     UNION ALL SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='historial_verificaciones_conadis')
     UNION ALL SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='auditoria_soporte')

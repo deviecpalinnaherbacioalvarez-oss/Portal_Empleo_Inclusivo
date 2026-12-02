@@ -2,7 +2,7 @@
 
 Estas cuentas son exclusivas del proyecto academico IncluyeLab. No representan accesos oficiales de las marcas.
 
-Clave comun: `Empresa#2026`
+Por seguridad, la contraseña inicial de estas cuentas de demostración no se publica en este documento; se gestiona únicamente en el entorno local y debe cambiarse en cualquier despliegue compartido.
 
 | Empresa | Correo de acceso |
 |---|---|

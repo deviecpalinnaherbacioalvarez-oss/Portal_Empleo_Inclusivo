@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
     correo_verificado TINYINT(1) NOT NULL DEFAULT 1,
     intentos_fallidos TINYINT UNSIGNED NOT NULL DEFAULT 0,
     bloqueado_hasta DATETIME NULL,
+    requiere_cambio_clave TINYINT(1) NOT NULL DEFAULT 0,
     clave_temporal_expira DATETIME NULL,
     motivo_bloqueo VARCHAR(500) NOT NULL DEFAULT '',
     fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -34,13 +35,21 @@ CREATE TABLE IF NOT EXISTS empresas (
     sitio_oficial VARCHAR(500),
     pais VARCHAR(80) NOT NULL DEFAULT 'Peru',
     sello_inclusivo ENUM('Certificado', 'En revision', 'Pendiente') NOT NULL DEFAULT 'Pendiente',
+    estado_revision ENUM('pendiente', 'aprobada', 'rechazada') NOT NULL DEFAULT 'pendiente',
+    presentacion TEXT NULL,
+    anio_inicio INT NULL,
+    logros TEXT NULL,
+    motivo_revision VARCHAR(1000) NOT NULL DEFAULT '',
+    version_revision INT NOT NULL DEFAULT 0,
+    fecha_revision DATETIME NULL,
+    revisor_id INT NULL,
     FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario)
 );
 
 SET @logo_col_exists := (
     SELECT COUNT(*)
     FROM information_schema.columns
-    WHERE table_schema = 'portal_empleo_inclusivo'
+    WHERE table_schema = DATABASE()
       AND table_name = 'empresas'
       AND column_name = 'logo_url'
 );
@@ -80,8 +89,9 @@ CREATE TABLE IF NOT EXISTS postulaciones (
     id_postulacion INT AUTO_INCREMENT PRIMARY KEY,
     id_usuario INT NOT NULL,
     id_oferta INT NOT NULL,
-    estado ENUM('pendiente', 'en revision', 'aceptado', 'rechazado') NOT NULL DEFAULT 'pendiente',
+    estado ENUM('pendiente', 'en revision', 'aceptado', 'contratado', 'rechazado') NOT NULL DEFAULT 'pendiente',
     fecha_postulacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_postulacion_usuario_oferta (id_usuario, id_oferta),
     FOREIGN KEY (id_usuario) REFERENCES usuarios(id_usuario),
     FOREIGN KEY (id_oferta) REFERENCES ofertas(id_oferta)
 );
@@ -100,7 +110,7 @@ CREATE TABLE IF NOT EXISTS mensajes_postulacion (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO usuarios(id_usuario, nombre, correo, contrasena, rol) VALUES
-(1, 'Administrador Principal', 'admin@incluyelab.pe', 'pbkdf2$600000$2CH8nIfc/yqP+TPqd9+GoA==$OliYbqbcbro88wxaRfuVfFqF/XwSPODrm7xBQ2KJcnE=', 'ADMIN'),
+(1, 'Administrador Principal', 'admin@incluyelab.pe', 'pbkdf2$600000$IwZBErhX0kAKCy7LdkBV2A==$HCvHUmFfqBBRjbAiLtvExVNXbF5ocyVs1bXb2qU3FII=', 'ADMIN'),
 (2, 'Microsoft (cuenta demo)', 'empresa@incluyelab.pe', 'pbkdf2$600000$Tspz0sAvmTpVb42Nw1G/3A==$3UYhUqsqgEcMjzgzuFQ3kmWwWtoxMGPjl3DWFXLaLQ0=', 'EMPRESA'),
 (3, 'Sofia Ramirez', 'sofia@correo.com', 'pbkdf2$600000$LF7QAuI/G8bzb/wzRwp5GQ==$8r8TXXMdU5RhQnIb8pv0vQcSh5D1jiyU6Jq67/imdpY=', 'POSTULANTE'),
 (4, 'Luis Torres', 'luis@correo.com', 'pbkdf2$600000$tvVso/TgcAPdQSrzgIP+IA==$lLAJTbZ1rPg9wwJQIyVUYk3opNdaltMKIhAzC6hHov4=', 'POSTULANTE'),
@@ -129,6 +139,32 @@ UPDATE empresas SET logo_url='https://logo.clearbit.com/interbank.pe' WHERE razo
 UPDATE empresas SET logo_url='https://logo.clearbit.com/alicorp.com.pe' WHERE razon_social='Alicorp' AND (logo_url IS NULL OR logo_url='');
 UPDATE empresas SET logo_url='https://logo.clearbit.com/rimac.com' WHERE razon_social='Rimac Seguros' AND (logo_url IS NULL OR logo_url='');
 UPDATE empresas SET logo_url=CASE razon_social WHEN 'Microsoft Peru' THEN 'assets/logos/microsoft.png' WHEN 'BCP' THEN 'assets/logos/bcp.svg' WHEN 'Interbank' THEN 'assets/logos/interbank.svg' WHEN 'Alicorp' THEN 'assets/logos/alicorp.png' WHEN 'Rimac Seguros' THEN 'assets/logos/rimac.png' WHEN 'Entel Peru' THEN 'assets/logos/entel.webp' WHEN 'Sodimac Peru' THEN 'assets/logos/sodimac.png' WHEN 'Inkafarma' THEN 'assets/logos/inkafarma.png' WHEN 'Yape' THEN 'assets/logos/yape.png' ELSE logo_url END, sitio_oficial=CASE razon_social WHEN 'Microsoft Peru' THEN 'https://www.microsoft.com/es-pe/' WHEN 'BCP' THEN 'https://www.viabcp.com/' WHEN 'Interbank' THEN 'https://interbank.pe/' WHEN 'Alicorp' THEN 'https://www.alicorp.com.pe/' WHEN 'Rimac Seguros' THEN 'https://www.rimac.com/' WHEN 'Entel Peru' THEN 'https://www.entel.pe/' WHEN 'Sodimac Peru' THEN 'https://www.sodimac.com.pe/' WHEN 'Inkafarma' THEN 'https://inkafarma.pe/' WHEN 'Yape' THEN 'https://www.yape.com.pe/' ELSE sitio_oficial END, pais=CASE WHEN razon_social='Microsoft Peru' THEN 'Peru' ELSE pais END WHERE razon_social IN ('Microsoft Peru','BCP','Interbank','Alicorp','Rimac Seguros','Entel Peru','Sodimac Peru','Inkafarma','Yape');
+
+UPDATE empresas SET anio_inicio=CASE razon_social WHEN 'Microsoft Peru' THEN 1994 WHEN 'BCP' THEN 1889 WHEN 'Interbank' THEN 1897 WHEN 'Alicorp' THEN 1956 WHEN 'Rimac Seguros' THEN 1896 WHEN 'Entel Peru' THEN 2014 WHEN 'Sodimac Peru' THEN 2004 WHEN 'Inkafarma' THEN 1997 WHEN 'Yape' THEN 2016 ELSE anio_inicio END,
+presentacion=CASE razon_social
+WHEN 'Microsoft Peru' THEN 'Líder global en soluciones de tecnología, software, computación en la nube e inteligencia artificial. En el Perú, impulsamos la transformación digital con un firme compromiso hacia la accesibilidad e inclusión laboral de personas con discapacidad, adaptando puestos y promoviendo el talento diverso.'
+WHEN 'BCP' THEN 'La institución financiera líder del Perú con más de 135 años acompañando el desarrollo de millones de personas y empresas. Promovemos una cultura de equidad, donde la diversidad enriquece nuestra propuesta de valor hacia los clientes y colaboradores.'
+WHEN 'Interbank' THEN 'Banco líder comprometido en hacer que los peruanos alcancen sus sueños hoy. Impulsamos un entorno laboral ágil, respetuoso e inclusivo, donde cada colaborador cuenta con las herramientas necesarias para potenciar su talento al máximo.'
+WHEN 'Alicorp' THEN 'Compañía peruana líder en consumo masivo con operaciones en varios países de la región. Desarrollamos productos en alimentos, cuidado del hogar y nutrición animal bajo los más altos estándares de sostenibilidad e inclusión social.'
+WHEN 'Rimac Seguros' THEN 'La compañía de seguros más sólida y tradicional del país. Protegemos el bienestar, la salud y el futuro de las familias peruanas con un enfoque humano y una gestión centrada en la accesibilidad de servicios y oportunidades laborales.'
+WHEN 'Entel Peru' THEN 'Operador de telecomunicaciones enfocado en conectar mejor a las personas y empresas. Impulsamos una transformación digital accesible que derriba barreras de comunicación para comunidades diversas en todo el territorio nacional.'
+WHEN 'Sodimac Peru' THEN 'Cadena líder en retail y mejoramiento del hogar y construcción. Creemos en el trabajo en equipo inclusivo y en ofrecer oportunidades de empleo digno y seguro en todas nuestras tiendas y centros de distribución.'
+WHEN 'Inkafarma' THEN 'La cadena de farmacias más grande y cercana del Perú, parte de InRetail. Comprometidos con llevar salud y bienestar con equidad y precios accesibles a todas las regiones del país.'
+WHEN 'Yape' THEN 'La principal billetera digital y superapp del Perú con más de 15 millones de usuarios. Revolucionamos la inclusión financiera con soluciones ágiles, accesibles e innovadoras creadas por un equipo diverso y multidisciplinario.'
+ELSE presentacion END,
+logros=CASE razon_social
+WHEN 'Microsoft Peru' THEN 'Certificación como empresa con entornos de trabajo accesibles, uso de tecnologías inclusivas nativas (lectores de pantalla, subtítulos automáticos) y programas activos de mentoría para practicantes y profesionales con discapacidad.'
+WHEN 'BCP' THEN 'Programa corporativo "BCP para Todos", adaptación ergonómica y tecnológica en agencias y sedes centrales, y reconocimiento ministerial por buenas prácticas de inserción de trabajadores con habilidades diferentes.'
+WHEN 'Interbank' THEN 'Distintivo de Empresa Socialmente Responsable (ESR), canales de capacitación 100% accesibles y red de apoyo interno para personas con discapacidad auditiva y motora.'
+WHEN 'Alicorp' THEN 'Políticas corporativas de igualdad de oportunidades, adecuación de infraestructura y accesibilidad física en plantas y centros logísticos, y programa integral de selección sin sesgos.'
+WHEN 'Rimac Seguros' THEN 'Reconocimiento como Empleador Inclusivo, cobertura de salud inclusiva para colaboradores y protocolos de accesibilidad para personas con discapacidad visual y motora.'
+WHEN 'Entel Peru' THEN 'Plataformas de atención con intérpretes de lengua de señas, infraestructura digital inclusiva y equipo interdisciplinario con colaboradores con discapacidad sensorial.'
+WHEN 'Sodimac Peru' THEN 'Premio del Ministerio de Trabajo por inserción laboral de personas con discapacidad, tiendas con señalética accesible y puestos de atención con mobiliario ergonómico regulable.'
+WHEN 'Inkafarma' THEN 'Incorporación de personal con discapacidad en áreas de almacén, logística y farmacia, y programa continuo de sensibilización y clima laboral inclusivo.'
+WHEN 'Yape' THEN 'Diseño universal y soporte para lectores de pantalla en la app, cultura de trabajo flexible y remoto, y destacado en rankings de empresas tecnológicas innovadoras e inclusivas.'
+ELSE logros END,
+estado_revision='aprobada'
+WHERE razon_social IN ('Microsoft Peru','BCP','Interbank','Alicorp','Rimac Seguros','Entel Peru','Sodimac Peru','Inkafarma','Yape');
 
 INSERT IGNORE INTO perfiles_postulantes(id_perfil, id_usuario, dni, telefono, habilidades, tipo_discapacidad, adaptacion_requerida, experiencia) VALUES
 (1, 3, '70568033', '999111222', 'Atencion al cliente, Excel, soporte remoto', '', 'Acceso con rampa y horario flexible', 'Experiencia en soporte administrativo.'),
@@ -302,23 +338,42 @@ VALUES ('Daniel Angel Advincula Miraval','daniel.advincula@incluyelab.com',
 'SOPORTE_TECNICO','activo')
 ON DUPLICATE KEY UPDATE nombre=VALUES(nombre),rol=VALUES(rol),estado='activo';
 
--- Ampliacion de Recursos Humanos, recuperacion de cuentas y seguridad.
+-- Ampliacion de Recursos Humanos, recuperacion de cuentas y seguridad (idempotente).
 ALTER TABLE evaluaciones_rrhh
-    MODIFY resultado ENUM('PENDIENTE','APROBADO','NO_APROBADO') NOT NULL DEFAULT 'PENDIENTE',
-    ADD COLUMN puntaje_cv TINYINT UNSIGNED NOT NULL DEFAULT 0,
-    ADD COLUMN puntaje_entrevista TINYINT UNSIGNED NOT NULL DEFAULT 0,
-    ADD COLUMN puntaje_desempeno TINYINT UNSIGNED NOT NULL DEFAULT 0,
-    ADD COLUMN porcentaje_compatibilidad TINYINT UNSIGNED NOT NULL DEFAULT 0,
-    ADD COLUMN etapa ENUM('REVISION_CV','ENTREVISTA','DESEMPENO','FINAL') NOT NULL DEFAULT 'REVISION_CV',
-    ADD COLUMN retroalimentacion VARCHAR(4000) NOT NULL DEFAULT '';
+    MODIFY resultado ENUM('PENDIENTE','APROBADO','NO_APROBADO') NOT NULL DEFAULT 'PENDIENTE';
 
-ALTER TABLE usuarios ADD COLUMN requiere_cambio_clave TINYINT(1) NOT NULL DEFAULT 0;
+SET @ddl=IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='evaluaciones_rrhh' AND column_name='puntaje_cv')=0,
+    'ALTER TABLE evaluaciones_rrhh ADD COLUMN puntaje_cv TINYINT UNSIGNED NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE rrhh_stmt FROM @ddl; EXECUTE rrhh_stmt; DEALLOCATE PREPARE rrhh_stmt;
+SET @ddl=IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='evaluaciones_rrhh' AND column_name='puntaje_entrevista')=0,
+    'ALTER TABLE evaluaciones_rrhh ADD COLUMN puntaje_entrevista TINYINT UNSIGNED NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE rrhh_stmt FROM @ddl; EXECUTE rrhh_stmt; DEALLOCATE PREPARE rrhh_stmt;
+SET @ddl=IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='evaluaciones_rrhh' AND column_name='puntaje_desempeno')=0,
+    'ALTER TABLE evaluaciones_rrhh ADD COLUMN puntaje_desempeno TINYINT UNSIGNED NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE rrhh_stmt FROM @ddl; EXECUTE rrhh_stmt; DEALLOCATE PREPARE rrhh_stmt;
+SET @ddl=IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='evaluaciones_rrhh' AND column_name='porcentaje_compatibilidad')=0,
+    'ALTER TABLE evaluaciones_rrhh ADD COLUMN porcentaje_compatibilidad TINYINT UNSIGNED NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE rrhh_stmt FROM @ddl; EXECUTE rrhh_stmt; DEALLOCATE PREPARE rrhh_stmt;
+SET @ddl=IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='evaluaciones_rrhh' AND column_name='etapa')=0,
+    'ALTER TABLE evaluaciones_rrhh ADD COLUMN etapa ENUM(''REVISION_CV'',''ENTREVISTA'',''DESEMPENO'',''FINAL'') NOT NULL DEFAULT ''REVISION_CV''', 'SELECT 1');
+PREPARE rrhh_stmt FROM @ddl; EXECUTE rrhh_stmt; DEALLOCATE PREPARE rrhh_stmt;
+SET @ddl=IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='evaluaciones_rrhh' AND column_name='retroalimentacion')=0,
+    'ALTER TABLE evaluaciones_rrhh ADD COLUMN retroalimentacion VARCHAR(4000) NOT NULL DEFAULT ''''', 'SELECT 1');
+PREPARE rrhh_stmt FROM @ddl; EXECUTE rrhh_stmt; DEALLOCATE PREPARE rrhh_stmt;
 
-ALTER TABLE incidencias_soporte
-    ADD COLUMN id_usuario_afectado INT NULL AFTER id_responsable,
-    ADD COLUMN categoria ENUM('SEGURIDAD','ACCESO','INFRACCION','TECNICO','OTRO') NOT NULL DEFAULT 'TECNICO' AFTER origen,
-    ADD CONSTRAINT fk_incidencia_usuario_afectado FOREIGN KEY(id_usuario_afectado)
-        REFERENCES usuarios(id_usuario) ON DELETE SET NULL;
+SET @ddl=IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='usuarios' AND column_name='requiere_cambio_clave')=0,
+    'ALTER TABLE usuarios ADD COLUMN requiere_cambio_clave TINYINT(1) NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE rrhh_stmt FROM @ddl; EXECUTE rrhh_stmt; DEALLOCATE PREPARE rrhh_stmt;
+
+SET @ddl=IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='incidencias_soporte' AND column_name='id_usuario_afectado')=0,
+    'ALTER TABLE incidencias_soporte ADD COLUMN id_usuario_afectado INT NULL AFTER id_responsable', 'SELECT 1');
+PREPARE rrhh_stmt FROM @ddl; EXECUTE rrhh_stmt; DEALLOCATE PREPARE rrhh_stmt;
+SET @ddl=IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='incidencias_soporte' AND column_name='categoria')=0,
+    'ALTER TABLE incidencias_soporte ADD COLUMN categoria ENUM(''SEGURIDAD'',''ACCESO'',''INFRACCION'',''TECNICO'',''OTRO'') NOT NULL DEFAULT ''TECNICO'' AFTER origen', 'SELECT 1');
+PREPARE rrhh_stmt FROM @ddl; EXECUTE rrhh_stmt; DEALLOCATE PREPARE rrhh_stmt;
+SET @ddl=IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='incidencias_soporte' AND constraint_name='fk_incidencia_usuario_afectado')=0,
+    'ALTER TABLE incidencias_soporte ADD CONSTRAINT fk_incidencia_usuario_afectado FOREIGN KEY(id_usuario_afectado) REFERENCES usuarios(id_usuario) ON DELETE SET NULL', 'SELECT 1');
+PREPARE rrhh_stmt FROM @ddl; EXECUTE rrhh_stmt; DEALLOCATE PREPARE rrhh_stmt;
 
 INSERT INTO usuarios(nombre,correo,contrasena,rol,estado)
 VALUES ('Marco Polo Salcedo Castillo','marco.salcedo@incluyelab.com',
@@ -430,7 +485,10 @@ VALUES
 
 -- Parte 5: seguridad y auditoria de Soporte Tecnico.
 UPDATE incidencias_soporte SET numero_ticket=CONCAT('INC-',LPAD(id_incidencia,8,'0')) WHERE numero_ticket IS NULL OR numero_ticket='';
-ALTER TABLE incidencias_soporte MODIFY numero_ticket VARCHAR(30) NOT NULL, ADD UNIQUE KEY uq_incidencia_ticket(numero_ticket);
+ALTER TABLE incidencias_soporte MODIFY numero_ticket VARCHAR(30) NOT NULL;
+SET @ddl=IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='incidencias_soporte' AND index_name='uq_incidencia_ticket')=0,
+    'ALTER TABLE incidencias_soporte ADD UNIQUE KEY uq_incidencia_ticket(numero_ticket)', 'SELECT 1');
+PREPARE soporte_stmt FROM @ddl; EXECUTE soporte_stmt; DEALLOCATE PREPARE soporte_stmt;
 CREATE TABLE IF NOT EXISTS auditoria_soporte (
     id_auditoria BIGINT AUTO_INCREMENT PRIMARY KEY,
     id_incidencia INT NOT NULL,
@@ -459,6 +517,11 @@ SET @ddl=IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE con
 PREPARE final_stmt FROM @ddl; EXECUTE final_stmt; DEALLOCATE PREPARE final_stmt;
 SET @ddl=IF((SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND table_name='verificaciones_conadis' AND constraint_name='fk_verificacion_discapacidad')=0,
  'ALTER TABLE verificaciones_conadis ADD CONSTRAINT fk_verificacion_discapacidad FOREIGN KEY(id_discapacidad) REFERENCES discapacidades(id_discapacidad)', 'SELECT 1');
+PREPARE final_stmt FROM @ddl; EXECUTE final_stmt; DEALLOCATE PREPARE final_stmt;
+
+SET @dups_postulaciones=(SELECT COUNT(*) FROM (SELECT id_usuario,id_oferta FROM postulaciones GROUP BY id_usuario,id_oferta HAVING COUNT(*)>1) d);
+SET @ddl=IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='postulaciones' AND index_name='uq_postulacion_usuario_oferta')=0 AND @dups_postulaciones=0,
+ 'ALTER TABLE postulaciones ADD UNIQUE KEY uq_postulacion_usuario_oferta(id_usuario,id_oferta)', 'SELECT 1');
 PREPARE final_stmt FROM @ddl; EXECUTE final_stmt; DEALLOCATE PREPARE final_stmt;
 
 ALTER TABLE notificaciones MODIFY tipo ENUM(
@@ -504,7 +567,16 @@ BEGIN
 END$$
 CREATE TRIGGER bd_conadis_auditada BEFORE DELETE ON verificaciones_conadis FOR EACH ROW
 BEGIN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Las solicitudes CONADIS auditadas no se eliminan.';
+    IF OLD.id_revisor IS NOT NULL
+       OR OLD.estado<>'PENDIENTE'
+       OR EXISTS(
+           SELECT 1
+           FROM historial_verificaciones_conadis h
+           WHERE h.id_verificacion=OLD.id_verificacion
+             AND h.id_revisor IS NOT NULL
+       ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Las solicitudes CONADIS auditadas no se eliminan.';
+    END IF;
 END$$
 DELIMITER ;
 
@@ -632,6 +704,22 @@ END$$
 
 CREATE PROCEDURE sp_usuario_eliminar(IN p_id INT)
 BEGIN
+  IF NOT EXISTS(SELECT 1 FROM usuarios WHERE id_usuario=p_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='La cuenta ya no existe.';
+  END IF;
+
+  IF EXISTS(SELECT 1 FROM verificaciones_conadis WHERE id_usuario=p_id AND estado='PENDIENTE' AND id_revisor IS NULL)
+     AND NOT EXISTS(SELECT 1 FROM historial_verificaciones_conadis WHERE id_usuario=p_id AND id_revisor IS NOT NULL)
+     AND NOT EXISTS(SELECT 1 FROM postulaciones WHERE id_usuario=p_id)
+     AND NOT EXISTS(SELECT 1 FROM perfiles_postulantes WHERE id_usuario=p_id)
+     AND NOT EXISTS(SELECT 1 FROM empresas WHERE id_usuario=p_id)
+     AND NOT EXISTS(SELECT 1 FROM evaluaciones_rrhh WHERE id_evaluador=p_id)
+     AND NOT EXISTS(SELECT 1 FROM auditoria_soporte WHERE id_usuario_afectado=p_id OR id_responsable=p_id)
+     AND NOT EXISTS(SELECT 1 FROM incidencias_soporte WHERE id_responsable=p_id OR id_creador=p_id OR id_usuario_afectado=p_id) THEN
+    DELETE FROM historial_verificaciones_conadis WHERE id_usuario=p_id;
+    DELETE FROM verificaciones_conadis WHERE id_usuario=p_id;
+  END IF;
+
   DELETE FROM usuarios WHERE id_usuario=p_id;
   IF ROW_COUNT()<>1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='La cuenta ya no existe.'; END IF;
 END$$
@@ -817,4 +905,224 @@ END$$
 DELIMITER ;
 
 INSERT INTO esquema_version(version) VALUES ('2026.11.04')
+ON DUPLICATE KEY UPDATE fecha_aplicacion=CURRENT_TIMESTAMP;
+
+-- Modulos administrativos: Configuracion del sistema y CRUD de catalogo de discapacidades (2026-11-29).
+CREATE TABLE IF NOT EXISTS configuracion_sistema (
+    id_config INT AUTO_INCREMENT PRIMARY KEY,
+    clave VARCHAR(60) NOT NULL UNIQUE,
+    valor VARCHAR(255) NOT NULL,
+    tipo ENUM('ENTERO','TEXTO','BOOLEANO') NOT NULL,
+    descripcion VARCHAR(255) NOT NULL,
+    valor_minimo INT NULL,
+    valor_maximo INT NULL,
+    fecha_actualizacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    id_actualizado_por INT NULL,
+    CONSTRAINT fk_config_actualizado_por FOREIGN KEY (id_actualizado_por)
+        REFERENCES usuarios(id_usuario) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Correccion idempotente para BD donde ya existia clave_temporal.horas_vigencia.
+UPDATE configuracion_sistema
+SET clave = 'clave_temporal.minutos_vigencia',
+    valor = '30',
+    valor_minimo = 10,
+    valor_maximo = 1440,
+    descripcion = 'Minutos de vigencia de las contraseñas temporales emitidas por Soporte'
+WHERE clave = 'clave_temporal.horas_vigencia'
+  AND NOT EXISTS (
+      SELECT 1 FROM (SELECT clave FROM configuracion_sistema) t
+      WHERE t.clave = 'clave_temporal.minutos_vigencia'
+  );
+DELETE FROM configuracion_sistema WHERE clave = 'clave_temporal.horas_vigencia';
+
+INSERT IGNORE INTO configuracion_sistema (clave, valor, tipo, descripcion, valor_minimo, valor_maximo) VALUES
+    ('login.max_intentos', '3', 'ENTERO', 'Intentos fallidos máximos antes de bloquear el acceso', 1, 10),
+    ('login.minutos_bloqueo', '60', 'ENTERO', 'Minutos de bloqueo tras superar los intentos fallidos de inicio de sesión', 5, 1440),
+    ('otp.minutos_vigencia', '5', 'ENTERO', 'Minutos de vigencia de los códigos OTP de verificación y 2FA', 1, 60),
+    ('otp.max_intentos', '5', 'ENTERO', 'Intentos máximos permitidos para validar un código OTP', 1, 10),
+    ('sesion.minutos_inactividad', '30', 'ENTERO', 'Minutos de inactividad antes de cerrar la sesión automáticamente', 5, 480),
+    ('clave_temporal.minutos_vigencia', '30', 'ENTERO', 'Minutos de vigencia de las contraseñas temporales emitidas por Soporte', 10, 1440),
+    ('portal.nombre', 'IncluyeLab', 'TEXTO', 'Nombre visible del portal de empleo inclusivo', NULL, NULL),
+    ('portal.correo_contacto', 'soporte@incluyelab.pe', 'TEXTO', 'Correo electrónico institucional de contacto del portal', NULL, NULL),
+    ('portal.registro_empresas_abierto', 'true', 'BOOLEANO', 'Permite el registro público de nuevas cuentas de empresa', NULL, NULL),
+    ('portal.registro_postulantes_abierto', 'true', 'BOOLEANO', 'Permite el registro público de nuevas cuentas de postulante', NULL, NULL);
+
+DROP PROCEDURE IF EXISTS sp_config_listar;
+DROP PROCEDURE IF EXISTS sp_config_obtener;
+DROP PROCEDURE IF EXISTS sp_config_actualizar;
+DROP PROCEDURE IF EXISTS sp_discapacidad_listar;
+DROP PROCEDURE IF EXISTS sp_discapacidad_crear;
+DROP PROCEDURE IF EXISTS sp_discapacidad_actualizar;
+DROP PROCEDURE IF EXISTS sp_discapacidad_eliminar;
+
+DELIMITER $$
+
+CREATE PROCEDURE sp_config_listar()
+BEGIN
+    SELECT c.id_config, c.clave, c.valor, c.tipo, c.descripcion,
+           c.valor_minimo, c.valor_maximo, c.fecha_actualizacion,
+           c.id_actualizado_por, COALESCE(u.nombre, '') AS nombre_actualizado_por
+    FROM configuracion_sistema c
+    LEFT JOIN usuarios u ON u.id_usuario = c.id_actualizado_por
+    ORDER BY c.id_config ASC;
+END$$
+
+CREATE PROCEDURE sp_config_obtener(IN p_clave VARCHAR(60))
+BEGIN
+    SELECT c.id_config, c.clave, c.valor, c.tipo, c.descripcion,
+           c.valor_minimo, c.valor_maximo, c.fecha_actualizacion,
+           c.id_actualizado_por, COALESCE(u.nombre, '') AS nombre_actualizado_por
+    FROM configuracion_sistema c
+    LEFT JOIN usuarios u ON u.id_usuario = c.id_actualizado_por
+    WHERE c.clave = p_clave;
+END$$
+
+CREATE PROCEDURE sp_config_actualizar(IN p_id INT, IN p_valor VARCHAR(255), IN p_id_admin INT)
+BEGIN
+    DECLARE v_tipo VARCHAR(20);
+    DECLARE v_min INT;
+    DECLARE v_max INT;
+    DECLARE v_limpio VARCHAR(255);
+    DECLARE v_num BIGINT;
+    DECLARE v_msg VARCHAR(128);
+
+    IF NOT EXISTS(SELECT 1 FROM usuarios WHERE id_usuario = p_id_admin AND rol = 'ADMIN' AND estado = 'activo') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Solo un Administrador Central activo puede modificar la configuración.';
+    END IF;
+
+    SELECT tipo, valor_minimo, valor_maximo
+      INTO v_tipo, v_min, v_max
+    FROM configuracion_sistema
+    WHERE id_config = p_id
+    FOR UPDATE;
+
+    IF v_tipo IS NULL THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El parámetro de configuración no existe.';
+    END IF;
+
+    SET v_limpio = TRIM(COALESCE(p_valor, ''));
+    IF v_limpio = '' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El valor del parámetro es obligatorio.';
+    END IF;
+
+    IF v_tipo = 'ENTERO' THEN
+        IF v_limpio NOT REGEXP '^-?[0-9]{1,9}$' THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El valor debe ser un número entero válido.';
+        END IF;
+        SET v_num = CAST(v_limpio AS SIGNED);
+        IF (v_min IS NOT NULL AND v_num < v_min) OR (v_max IS NOT NULL AND v_num > v_max) THEN
+            SET v_msg = CONCAT('El valor debe estar entre ', COALESCE(v_min, 0), ' y ', COALESCE(v_max, 0), '.');
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_msg;
+        END IF;
+        SET v_limpio = CAST(v_num AS CHAR);
+    ELSEIF v_tipo = 'BOOLEANO' THEN
+        SET v_limpio = LOWER(v_limpio);
+        IF v_limpio NOT IN ('true', 'false') THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El valor booleano debe ser true o false.';
+        END IF;
+    ELSE
+        IF CHAR_LENGTH(v_limpio) > 255 THEN
+            SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El texto supera el máximo de 255 caracteres.';
+        END IF;
+    END IF;
+
+    UPDATE configuracion_sistema
+    SET valor = v_limpio,
+        id_actualizado_por = p_id_admin
+    WHERE id_config = p_id;
+END$$
+
+CREATE PROCEDURE sp_discapacidad_listar()
+BEGIN
+    SELECT d.id_discapacidad, d.codigo, d.nombre,
+           ((SELECT COUNT(*) FROM perfiles_postulantes p WHERE p.id_discapacidad = d.id_discapacidad)
+            + (SELECT COUNT(*) FROM verificaciones_conadis v WHERE v.id_discapacidad = d.id_discapacidad)) AS total_usos
+    FROM discapacidades d
+    ORDER BY d.id_discapacidad ASC;
+END$$
+
+CREATE PROCEDURE sp_discapacidad_crear(IN p_codigo VARCHAR(40), IN p_nombre VARCHAR(180), OUT p_id INT)
+BEGIN
+    DECLARE v_codigo VARCHAR(40);
+    DECLARE v_nombre VARCHAR(180);
+    DECLARE v_next INT;
+
+    SET v_codigo = LOWER(TRIM(COALESCE(p_codigo, '')));
+    SET v_nombre = TRIM(COALESCE(p_nombre, ''));
+
+    IF v_codigo = '' OR v_codigo NOT REGEXP '^[a-z0-9_]{2,40}$' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El código debe tener entre 2 y 40 caracteres (minúsculas, números y guion bajo).';
+    END IF;
+    IF v_nombre = '' OR CHAR_LENGTH(v_nombre) < 2 OR CHAR_LENGTH(v_nombre) > 180 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El nombre debe tener entre 2 y 180 caracteres.';
+    END IF;
+    IF EXISTS(SELECT 1 FROM discapacidades WHERE LOWER(codigo) = v_codigo) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Ya existe una discapacidad con ese código.';
+    END IF;
+    IF EXISTS(SELECT 1 FROM discapacidades WHERE LOWER(nombre) = LOWER(v_nombre)) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Ya existe una discapacidad con ese nombre.';
+    END IF;
+
+    SELECT COALESCE(MAX(id_discapacidad), 0) + 1 INTO v_next FROM discapacidades FOR UPDATE;
+    IF v_next > 255 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Se alcanzó el límite máximo de registros en el catálogo.';
+    END IF;
+
+    INSERT INTO discapacidades (id_discapacidad, codigo, nombre)
+    VALUES (v_next, v_codigo, v_nombre);
+    SET p_id = v_next;
+END$$
+
+CREATE PROCEDURE sp_discapacidad_actualizar(IN p_id INT, IN p_codigo VARCHAR(40), IN p_nombre VARCHAR(180))
+BEGIN
+    DECLARE v_codigo VARCHAR(40);
+    DECLARE v_nombre VARCHAR(180);
+
+    IF NOT EXISTS(SELECT 1 FROM discapacidades WHERE id_discapacidad = p_id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La discapacidad seleccionada ya no existe.';
+    END IF;
+
+    SET v_codigo = LOWER(TRIM(COALESCE(p_codigo, '')));
+    SET v_nombre = TRIM(COALESCE(p_nombre, ''));
+
+    IF v_codigo = '' OR v_codigo NOT REGEXP '^[a-z0-9_]{2,40}$' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El código debe tener entre 2 y 40 caracteres (minúsculas, números y guion bajo).';
+    END IF;
+    IF v_nombre = '' OR CHAR_LENGTH(v_nombre) < 2 OR CHAR_LENGTH(v_nombre) > 180 THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El nombre debe tener entre 2 y 180 caracteres.';
+    END IF;
+    IF EXISTS(SELECT 1 FROM discapacidades WHERE LOWER(codigo) = v_codigo AND id_discapacidad <> p_id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Ya existe otra discapacidad con ese código.';
+    END IF;
+    IF EXISTS(SELECT 1 FROM discapacidades WHERE LOWER(nombre) = LOWER(v_nombre) AND id_discapacidad <> p_id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Ya existe otra discapacidad con ese nombre.';
+    END IF;
+
+    UPDATE discapacidades
+    SET codigo = v_codigo, nombre = v_nombre
+    WHERE id_discapacidad = p_id;
+
+    UPDATE perfiles_postulantes
+    SET tipo_discapacidad = v_nombre
+    WHERE id_discapacidad = p_id;
+END$$
+
+CREATE PROCEDURE sp_discapacidad_eliminar(IN p_id INT)
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM discapacidades WHERE id_discapacidad = p_id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'La discapacidad seleccionada ya no existe.';
+    END IF;
+
+    IF EXISTS(SELECT 1 FROM perfiles_postulantes WHERE id_discapacidad = p_id)
+       OR EXISTS(SELECT 1 FROM verificaciones_conadis WHERE id_discapacidad = p_id) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No se puede eliminar: está en uso';
+    END IF;
+
+    DELETE FROM discapacidades WHERE id_discapacidad = p_id;
+END$$
+
+DELIMITER ;
+
+INSERT INTO esquema_version(version) VALUES ('2026.11.29')
 ON DUPLICATE KEY UPDATE fecha_aplicacion=CURRENT_TIMESTAMP;

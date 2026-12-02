@@ -32,14 +32,15 @@ Portal Web de Empleo Inclusivo para la reduccion de desigualdades laborales, ali
 
 ## Usuarios de prueba
 
-- Administrador: `admin@incluyelab.pe` / `123456`
-- Empresa: `empresa@incluyelab.pe` / `Empresa#2026`
-- Postulante: `sofia@correo.com` / `123456`
-- Recursos Humanos: `marco.salcedo@incluyelab.com` / `Minecraft4.exe`
-- Soporte Tecnico: `daniel.advincula@incluyelab.com` / `Minecraft5.exe`
+El instalador inicial siembra cuentas académicas de demostración con contraseñas protegidas con PBKDF2-HMAC-SHA256:
 
-Estas cuentas y contraseñas son exclusivamente académicas. No deben reutilizarse
-en un despliegue público.
+- Administrador: `admin@incluyelab.pe`
+- Empresa: `empresa@incluyelab.pe`
+- Postulante: `sofia@correo.com`
+- Recursos Humanos: `marco.salcedo@incluyelab.com`
+- Soporte Tecnico: `daniel.advincula@incluyelab.com`
+
+Por seguridad, las contraseñas de demostración no se publican en el repositorio. Define o cambia las credenciales desde la configuración local antes de un despliegue y activa `AUTH_2FA_FORCE_ALL=true` en producción para exigir 2FA en todas las cuentas.
 
 ## Inicio rápido con Docker
 
@@ -86,7 +87,7 @@ cuenta de aplicación con una clave elegida localmente:
 
 ```sql
 CREATE USER IF NOT EXISTS 'incluyelab_app'@'localhost' IDENTIFIED BY '<CLAVE_LOCAL_SEGURA>';
-GRANT ALL PRIVILEGES ON portal_empleo_inclusivo.* TO 'incluyelab_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON portal_empleo_inclusivo.* TO 'incluyelab_app'@'localhost';
 ```
 
 Para actualizar una base anterior sin borrar sus registros, ejecutar una sola vez:

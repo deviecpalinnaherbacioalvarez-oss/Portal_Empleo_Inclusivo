@@ -1,0 +1,11 @@
+# Copia este archivo como %USERPROFILE%\IncluyeLab\mail.properties (sin subirlo a Git)
+# o define estas mismas variables como variables de entorno en Windows / Tomcat.
+#
+# Paso 1: Crea una cuenta gratuita en https://www.brevo.com (300 correos/día gratis, sin dominio propio).
+# Paso 2: En Brevo > Senders, Domains & Dedicated IPs > Senders, agrega y verifica tu Gmail/Outlook personal.
+# Paso 3: En Brevo > SMTP & API > API Keys, genera una clave API v3.
+
+BREVO_API_KEY=xkeysib-REEMPLAZA_CON_TU_API_KEY_REAL
+BREVO_SENDER_EMAIL=tu_correo_verificado_en_brevo@gmail.com
+BREVO_SENDER_NAME=IncluyeLab
+AUTH_2FA_ENABLED=true

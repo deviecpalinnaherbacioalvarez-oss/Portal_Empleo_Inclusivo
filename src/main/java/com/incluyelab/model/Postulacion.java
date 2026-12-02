@@ -85,4 +85,7 @@ public class Postulacion implements Serializable {
     public String getUbicacion(){return ubicacion;} public void setUbicacion(String v){ubicacion=v;}
     public String getHabilidades(){return habilidades;} public void setHabilidades(String v){habilidades=v;}
     public String getCvNombre(){return cvNombre;} public void setCvNombre(String v){cvNombre=v;}
+    public boolean isContratado(){return "contratado".equalsIgnoreCase(estado)||"aceptado".equalsIgnoreCase(estado);}
+    /** Cierre negativo del proceso: la empresa no selecciona al candidato y la postulación se conserva como historial. */
+    public boolean isRechazado(){return "rechazado".equalsIgnoreCase(estado);}
 }

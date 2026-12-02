@@ -9,6 +9,7 @@
 
 # Configuracion privada y secretos
 db.properties
+mail.properties
 *.env
 .env
 

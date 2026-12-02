@@ -1,9 +1,9 @@
 package com.incluyelab.servlet;
 
-import com.incluyelab.dao.OfertaDAO;
-import com.incluyelab.dao.PostulacionDAO;
+import com.incluyelab.dao.DAOFactory;
 import com.incluyelab.model.Usuario;
 import java.io.IOException;
+import java.util.UUID;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
@@ -16,15 +16,26 @@ public class PostulanteServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         Usuario usuario = (Usuario) request.getSession().getAttribute("usuario");
-        if (usuario == null) { response.sendRedirect("login?sesion=requerida"); return; }
-        if (!"POSTULANTE".equals(usuario.getRol())) { response.sendError(403,"Acceso exclusivo para postulantes."); return; }
+        if (usuario == null) {
+            response.sendRedirect("login?sesion=requerida");
+            return;
+        }
+        if (!"POSTULANTE".equals(usuario.getRol())) {
+            response.sendError(403, "Acceso exclusivo para postulantes.");
+            return;
+        }
         try {
-            if(request.getSession().getAttribute("postulacionCsrf")==null) request.getSession().setAttribute("postulacionCsrf",java.util.UUID.randomUUID().toString());
-            if(request.getSession().getAttribute("notifCsrf")==null) request.getSession().setAttribute("notifCsrf",java.util.UUID.randomUUID().toString());
-            request.setAttribute("ofertas", new OfertaDAO().listarActivas());
-            request.setAttribute("postulaciones", new PostulacionDAO().listarPorUsuario(usuario.getIdUsuario()));
-            request.setAttribute("notificaciones",new com.incluyelab.dao.NotificacionDAO().listar(usuario.getIdUsuario()));
-            request.setAttribute("verificacionConadis",new com.incluyelab.dao.VerificacionConadisDAO().obtenerPorUsuario(usuario.getIdUsuario()));
+            if (request.getSession().getAttribute("postulacionCsrf") == null) {
+                request.getSession().setAttribute("postulacionCsrf", UUID.randomUUID().toString());
+            }
+            if (request.getSession().getAttribute("notifCsrf") == null) {
+                request.getSession().setAttribute("notifCsrf", UUID.randomUUID().toString());
+            }
+            request.setAttribute("ofertas", DAOFactory.oferta().listarActivas());
+            request.setAttribute("postulaciones", DAOFactory.postulacion().listarPorUsuario(usuario.getIdUsuario()));
+            request.setAttribute("notificaciones", DAOFactory.notificacion().listarPorUsuario(usuario.getIdUsuario()));
+            request.setAttribute("verificacionConadis",
+                    DAOFactory.verificacionConadis().buscarPorUsuario(usuario.getIdUsuario()));
         } catch (Exception ex) {
             request.setAttribute("error", ex.getMessage());
         }

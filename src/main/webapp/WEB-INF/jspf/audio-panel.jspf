@@ -1,0 +1,68 @@
+<%@page pageEncoding="UTF-8"%>
+<%@page import="com.incluyelab.model.Usuario"%>
+<%
+    Usuario audioUser = (Usuario) session.getAttribute("usuario");
+    String forwardUri = (String) request.getAttribute("javax.servlet.forward.request_uri");
+    String audioUri = forwardUri != null ? forwardUri : request.getRequestURI();
+    String audioCtx = request.getContextPath();
+    String audioRoute = (audioUri != null && audioUri.startsWith(audioCtx)) ? audioUri.substring(audioCtx.length()) : (audioUri != null ? audioUri : "/");
+    if (audioRoute.isEmpty()) audioRoute = "/";
+
+    boolean audioIsPostulante = audioUser != null && "POSTULANTE".equalsIgnoreCase(audioUser.getRol());
+    boolean audioIsLibre = (audioUser == null);
+    boolean audioPermitido = audioIsLibre || audioIsPostulante;
+
+    boolean audioOnInicio = "/".equals(audioRoute) || audioRoute.startsWith("/inicio") || audioRoute.contains("index.jsp");
+    boolean audioOnEmpresa = audioRoute.contains("empresa-publica");
+    boolean audioOnSoporte = audioRoute.contains("soporte");
+    boolean audioOnLogin = audioRoute.contains("login");
+    boolean audioOnRegistro = audioRoute.contains("registro");
+    boolean audioOnPerfil = audioRoute.contains("perfil");
+    boolean audioOnPanel = audioRoute.contains("postulante") || audioRoute.contains("mi-panel");
+
+    boolean mostrarPanelAudio = audioPermitido && (
+        audioOnInicio || audioOnEmpresa || audioOnSoporte || audioOnLogin || audioOnRegistro || audioOnPerfil || audioOnPanel
+    );
+%>
+<% if (mostrarPanelAudio) { %>
+<!-- WIDGET FLOTANTE DE ACCESIBILIDAD Y AUDIO (ICONO DE AUDÍFONOS) -->
+<aside class="floating-audio-widget" id="floating-audio-widget" aria-label="Asistente de audio y accesibilidad">
+    <!-- Panel desplegable con 3 botones exclusivos: Pausar, Silenciar, Escuchar -->
+    <div class="floating-audio-panel" id="floating-audio-panel" role="region" aria-label="Controles de audio" hidden>
+        <div class="audio-panel-buttons" role="group" aria-label="Controles de audio">
+            <!-- 1. Pausar audio -->
+            <button type="button" class="audio-btn-action" id="audio-btn-pause" data-audio-action="pause" aria-label="Pausar audio" title="Pausar audio">
+                <svg class="audio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="6" y="4" width="4" height="16"></rect>
+                    <rect x="14" y="4" width="4" height="16"></rect>
+                </svg>
+            </button>
+            <!-- 2. Silenciar audio -->
+            <button type="button" class="audio-btn-action" id="audio-btn-mute" data-audio-action="mute" aria-label="Silenciar audio" title="Silenciar audio" aria-pressed="false">
+                <svg class="audio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <line x1="23" y1="9" x2="17" y2="15"></line>
+                    <line x1="17" y1="9" x2="23" y2="15"></line>
+                </svg>
+            </button>
+            <!-- 3. Escuchar audio -->
+            <button type="button" class="audio-btn-action" id="audio-btn-listen" data-audio-action="listen" aria-label="Escuchar audio" title="Escuchar audio">
+                <svg class="audio-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- Icono flotante de audífonos (similar al botón de WhatsApp) -->
+    <button type="button" class="floating-audio-trigger" id="floating-audio-trigger" aria-expanded="false" aria-controls="floating-audio-panel" aria-label="Panel de ayuda de audio" title="Ayuda de audio">
+        <svg class="headphones-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+        </svg>
+    </button>
+</aside>
+<% } %>
+

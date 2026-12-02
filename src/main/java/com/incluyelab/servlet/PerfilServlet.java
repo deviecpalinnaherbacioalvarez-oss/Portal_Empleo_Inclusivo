@@ -1,13 +1,16 @@
 package com.incluyelab.servlet;
 
-import com.incluyelab.dao.UsuarioDAO;
+import com.incluyelab.dao.DAOFactory;
 import com.incluyelab.model.Usuario;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.UUID;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
-import javax.servlet.http.*;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpSession;
 
 @WebServlet(name = "PerfilServlet", urlPatterns = {"/perfil"})
 public class PerfilServlet extends HttpServlet {
@@ -15,13 +18,17 @@ public class PerfilServlet extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse res) throws ServletException, IOException {
         HttpSession session = req.getSession(false);
         if (session == null || session.getAttribute("usuario") == null) {
-            res.sendRedirect(req.getContextPath() + "/login?sesion=requerida"); return;
+            res.sendRedirect(req.getContextPath() + "/login?sesion=requerida");
+            return;
         }
-        Usuario actor=(Usuario)session.getAttribute("usuario");
-        if("POSTULANTE".equals(actor.getRol()) && !"1".equals(req.getParameter("seguridad"))){
-            res.sendRedirect(req.getContextPath()+"/perfil-profesional");return;
+        Usuario actor = (Usuario) session.getAttribute("usuario");
+        if ("POSTULANTE".equals(actor.getRol()) && !"1".equals(req.getParameter("seguridad"))) {
+            res.sendRedirect(req.getContextPath() + "/perfil-profesional");
+            return;
         }
-        if (session.getAttribute("perfilCsrf") == null) session.setAttribute("perfilCsrf", UUID.randomUUID().toString());
+        if (session.getAttribute("perfilCsrf") == null) {
+            session.setAttribute("perfilCsrf", UUID.randomUUID().toString());
+        }
         req.getRequestDispatcher("/WEB-INF/perfil.jsp").forward(req, res);
     }
 
@@ -32,7 +39,8 @@ public class PerfilServlet extends HttpServlet {
         Usuario usuario = session == null ? null : (Usuario) session.getAttribute("usuario");
         if (usuario == null || session.getAttribute("perfilCsrf") == null
                 || !session.getAttribute("perfilCsrf").equals(req.getParameter("csrf"))) {
-            res.sendError(403, "Formulario no valido. Abre Mi perfil nuevamente."); return;
+            res.sendError(403, "Formulario no valido. Abre Mi perfil nuevamente.");
+            return;
         }
         String actual = req.getParameter("actual");
         String nueva = req.getParameter("nueva");
@@ -44,7 +52,7 @@ public class PerfilServlet extends HttpServlet {
             if (nueva == null || !nueva.equals(confirmar)) {
                 throw new IllegalArgumentException("La nueva contrasena y su confirmacion no coinciden.");
             }
-            new UsuarioDAO().cambiarContrasena(usuario, actual, nueva);
+            DAOFactory.usuario().cambiarContrasena(usuario, actual, nueva);
             session.invalidate();
             res.sendRedirect(req.getContextPath() + "/login?clave=actualizada");
         } catch (IllegalArgumentException ex) {

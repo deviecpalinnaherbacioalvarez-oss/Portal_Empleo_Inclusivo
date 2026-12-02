@@ -1,3 +1,7 @@
 <%@page pageEncoding="UTF-8"%>
-<footer class="site-footer"><div class="container footer-inner"><div><strong>incluyelab</strong><p>Más oportunidades. Menos barreras.</p></div><p>Perú · Proyecto académico de empleo inclusivo<br><small>Las ofertas de demostración no representan convocatorias oficiales ni convenios con las marcas.</small></p><div><a href="<%=request.getContextPath()%>/inicio#orientacion">Ayuda para postular <i data-lucide="arrow-up-right" aria-hidden="true"></i></a><br><a href="<%=request.getContextPath()%>/soporte">Reportar incidencia <i data-lucide="wrench" aria-hidden="true"></i></a></div></div></footer>
+<%
+    String portalNombreFooter = com.incluyelab.service.Configuracion.getString(com.incluyelab.service.Configuracion.PORTAL_NOMBRE, "IncluyeLab");
+    String portalCorreoFooter = com.incluyelab.service.Configuracion.getString(com.incluyelab.service.Configuracion.PORTAL_CORREO_CONTACTO, "soporte@incluyelab.pe");
+%>
+<footer class="site-footer"><div class="container footer-inner"><div><strong><%=h(portalNombreFooter)%></strong><p>Más oportunidades. Menos barreras.</p></div><p>Perú · Proyecto académico de empleo inclusivo<% if(!portalCorreoFooter.isEmpty()){ %> · Contacto: <%=h(portalCorreoFooter)%><% } %><br><small>Las ofertas de demostración no representan convocatorias oficiales ni convenios con las marcas.</small></p><div><a href="<%=request.getContextPath()%>/inicio#orientacion">Ayuda para postular <i data-lucide="arrow-up-right" aria-hidden="true"></i></a><br><a href="<%=request.getContextPath()%>/soporte">Reportar incidencia <i data-lucide="wrench" aria-hidden="true"></i></a></div></div></footer>
 <div class="portal-toast" id="toast" role="status" aria-live="polite" hidden></div>

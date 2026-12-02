@@ -1,0 +1,103 @@
+<%@page pageEncoding="UTF-8"%>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var inputs = Array.from(document.querySelectorAll('.otp-digit-input'));
+        var hiddenCodigo = document.getElementById('codigo-completo');
+        var form = document.getElementById('otp-form');
+
+        inputs.forEach(function (input, index) {
+            input.addEventListener('input', function () {
+                var val = input.value.replace(/[^0-9]/g, '');
+                input.value = val;
+                input.classList.toggle('has-value', val.length > 0);
+                if (val.length === 1 && index < inputs.length - 1) {
+                    inputs[index + 1].focus();
+                }
+                actualizarCodigo();
+            });
+
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Backspace' && !input.value && index > 0) {
+                    inputs[index - 1].focus();
+                }
+            });
+
+            input.addEventListener('paste', function (e) {
+                e.preventDefault();
+                var pasteData = (e.clipboardData || window.clipboardData).getData('text').trim();
+                var digits = pasteData.replace(/[^0-9]/g, '').slice(0, 6);
+                if (digits.length > 0) {
+                    digits.split('').forEach(function (digit, i) {
+                        if (inputs[i]) {
+                            inputs[i].value = digit;
+                            inputs[i].classList.add('has-value');
+                        }
+                    });
+                    var targetIndex = Math.min(digits.length, inputs.length - 1);
+                    inputs[targetIndex].focus();
+                    actualizarCodigo();
+                }
+            });
+        });
+
+        function actualizarCodigo() {
+            if (!hiddenCodigo || !form) return;
+            var codigo = inputs.map(function (inp) { return inp.value; }).join('');
+            hiddenCodigo.value = codigo;
+            if (codigo.length === 6) {
+                form.submit();
+            }
+        }
+
+        var countdownEl = document.getElementById('otp-countdown');
+        var timerBox = document.getElementById('otp-timer-box');
+        var timerLabel = document.getElementById('otp-timer-label');
+        var remaining = countdownEl ? parseInt(countdownEl.getAttribute('data-seconds') || '0', 10) : 0;
+
+        if (remaining > 0 && countdownEl && timerBox && timerLabel) {
+            var otpTimer = setInterval(function () {
+                remaining--;
+                if (remaining <= 0) {
+                    clearInterval(otpTimer);
+                    countdownEl.textContent = '';
+                    timerLabel.textContent = 'El código expiró. Presiona "Reenviar código OTP".';
+                    timerBox.classList.add('is-expired');
+                    return;
+                }
+                var mins = String(Math.floor(remaining / 60)).padStart(2, '0');
+                var secs = String(remaining % 60).padStart(2, '0');
+                countdownEl.textContent = mins + ':' + secs;
+            }, 1000);
+        }
+
+        var resendBtn = document.getElementById('btn-reenviar');
+        var resendTxt = document.getElementById('btn-reenviar-texto');
+        var cooldown = resendBtn ? parseInt(resendBtn.getAttribute('data-cooldown') || '0', 10) : 0;
+
+        function refrescarCooldown() {
+            if (!resendBtn || !resendTxt) return;
+            if (cooldown > 0) {
+                resendBtn.disabled = true;
+                resendBtn.style.opacity = '0.55';
+                resendBtn.style.pointerEvents = 'none';
+                resendTxt.textContent = 'Reenviar disponible en ' + cooldown + 's';
+            } else {
+                resendBtn.disabled = false;
+                resendBtn.style.opacity = '1';
+                resendBtn.style.pointerEvents = 'auto';
+                resendTxt.textContent = 'Reenviar código OTP';
+            }
+        }
+
+        if (cooldown > 0) {
+            refrescarCooldown();
+            var cdTimer = setInterval(function () {
+                cooldown--;
+                refrescarCooldown();
+                if (cooldown <= 0) {
+                    clearInterval(cdTimer);
+                }
+            }, 1000);
+        }
+    });
+</script>

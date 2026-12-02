@@ -13,6 +13,8 @@
         <welcome-file>inicio</welcome-file>
     </welcome-file-list>
     <!-- Paginas de error genericas: el visitante no ve trazas, version del servidor ni datos tecnicos. -->
+    <error-page><error-code>400</error-code><location>/WEB-INF/error.jsp</location></error-page>
+    <error-page><error-code>403</error-code><location>/WEB-INF/error.jsp</location></error-page>
     <error-page><error-code>404</error-code><location>/WEB-INF/error.jsp</location></error-page>
     <error-page><error-code>500</error-code><location>/WEB-INF/error.jsp</location></error-page>
     <error-page><error-code>503</error-code><location>/WEB-INF/error.jsp</location></error-page>
